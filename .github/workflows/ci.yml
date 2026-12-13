@@ -166,8 +166,34 @@ jobs:
       - name: Build, unit tests and lint
         run: ./gradlew --no-daemon assembleDebug testDebugUnitTest :shared:jvmTest lintDebug
 
+      - name: Release keystore
+        env:
+          OPENTUNE_KEYSTORE_BASE64: ${{ secrets.OPENTUNE_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          test -n "$OPENTUNE_KEYSTORE_BASE64" || { echo '::error::OPENTUNE_KEYSTORE_BASE64 is not set'; exit 1; }
+          printf '%s' "$OPENTUNE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          echo "OPENTUNE_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
       - name: Release build (R8 shrinking)
+        env:
+          OPENTUNE_KEYSTORE_PASSWORD: ${{ secrets.OPENTUNE_KEYSTORE_PASSWORD }}
+          OPENTUNE_KEY_ALIAS: ${{ secrets.OPENTUNE_KEY_ALIAS }}
+          OPENTUNE_KEY_PASSWORD: ${{ secrets.OPENTUNE_KEY_PASSWORD }}
         run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" --stacktrace assembleRelease
+
+      # Proves every release APK carries the long-lived Outro certificate, not a debug one.
+      - name: Verify release signing
+        run: |
+          set -euo pipefail
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          for apk in app/build/outputs/apk/release/*.apk wear/build/outputs/apk/release/*.apk tv/build/outputs/apk/release/*.apk; do
+            [ -f "$apk" ] || continue
+            echo "== $apk"
+            "$apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/cert.txt"
+            grep -F 'Signer #1 certificate DN: CN=Outro' "$RUNNER_TEMP/cert.txt"
+            grep -F 'Signer #1 certificate SHA-256 digest: 7f5f69767c7a7c6af67010f6bea398358ce4f0bc5ac0c5bcb08d610d489b6680' "$RUNNER_TEMP/cert.txt"
+          done
 
       # What the runner had left when a build fails, since packaging can fail without saying why.
       - name: Disk and memory on failure
