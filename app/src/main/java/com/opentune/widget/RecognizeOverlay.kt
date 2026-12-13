@@ -215,7 +215,7 @@ object RecognizeOverlay {
             handler.postAtTime({ startMic() }, RETRY, android.os.SystemClock.uptimeMillis() + RETRY_MS)
         } else {
             handler.removeCallbacks(timeout)
-            _card.value = Card.Failed(Tr.t("Android didn't let NepTune listen over this app"), openApp = true)
+            _card.value = Card.Failed(Tr.t("Android didn't let Outro listen over this app"), openApp = true)
             scheduleClose()
         }
     }

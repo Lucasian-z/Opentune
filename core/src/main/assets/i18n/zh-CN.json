@@ -4479,5 +4479,9 @@
   "Every song on your server is downloaded already": "服务器上的歌曲都已下载",
   "Downloading {0} new songs from your server": "正在从服务器下载 {0} 首新歌",
   "Reading your server…": "正在读取服务器…",
-  "Outro {0} • GNU GPL v3 • Lyrics from LRCLIB": "Outro {0} • GNU GPL v3 • 歌词来自 LRCLIB"
+  "Outro {0} • GNU GPL v3 • Lyrics from LRCLIB": "Outro {0} • GNU GPL v3 • 歌词来自 LRCLIB",
+  "Outro {0} is out": "Outro {0} 已发布",
+  "Android didn't let Outro listen over this app": "Android 不允许 Outro 在此应用上收听",
+  "Play in Outro": "在 Outro 中播放",
+  "Open Outro": "打开 Outro"
 }
