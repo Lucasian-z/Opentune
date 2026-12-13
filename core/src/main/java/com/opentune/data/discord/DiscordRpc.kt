@@ -65,7 +65,7 @@ object DiscordRpc {
     private const val API = "https://discord.com/api/v10"
     /** The "Get OpenTune" button's page: the repository link the dashboard last set. */
     private val PROJECT_URL get() = com.opentune.data.config.RemoteConfig.current.github
-    private const val APP_NAME = "NepTune"
+    private const val APP_NAME = "Outro"
     /**
      * The app's mark for the card's badge: a hosted copy of the logo. Discord
      * resolves https URLs in the image slots, while Rich Presence asset keys

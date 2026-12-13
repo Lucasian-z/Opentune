@@ -123,6 +123,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             else -> androidx.media3.common.Player.REPEAT_MODE_OFF
         }
     }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, androidx.media3.common.Player.REPEAT_MODE_OFF)
+    /** The way through the queue: in order, shuffled, one song again, or roaming the favourites. */
+    val playMode = combine(player.shuffleMode, player.repeatMode, player.roaming) { shuffleMode, repeat, roaming ->
+        when {
+            roaming -> com.opentune.playback.PlayMode.ROAM
+            repeat == androidx.media3.common.Player.REPEAT_MODE_ONE -> com.opentune.playback.PlayMode.REPEAT_ONE
+            shuffleMode != com.opentune.playback.ShuffleMode.OFF -> com.opentune.playback.PlayMode.SHUFFLE
+            else -> com.opentune.playback.PlayMode.SEQUENTIAL
+        }
+    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, com.opentune.playback.PlayMode.SEQUENTIAL)
     // The other device's song's length, never this phone's own song's: that one's showed under the other song.
     val durationMs = combine(player.durationMs, remote) { here, far -> far?.state?.let { it.track?.lengthMs ?: 0L } ?: here }
         .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, 0L)
@@ -385,6 +394,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         return Connect.cycleShuffle() ?: player.cycleShuffle()
     }
     fun cycleRepeatMode() { if (!Connect.cycleRepeat()) player.cycleRepeatMode() }
+    /** In order, shuffled, one song again, or roaming; false when roaming had nothing to play. */
+    fun setPlayMode(mode: com.opentune.playback.PlayMode): Boolean = player.setPlayMode(mode)
     /** Entry [index] of [queue] as the other device's Up Next, when one is playing: its place there and its track. */
     private fun remoteEntry(index: Int): Pair<Int, com.opentune.data.connect.CTrack>? {
         val st = remote.value?.state ?: return null

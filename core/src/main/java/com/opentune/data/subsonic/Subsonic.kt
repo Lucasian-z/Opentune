@@ -13,6 +13,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -170,6 +173,24 @@ object Subsonic {
 
     suspend fun randomSongs(size: Int = 50): List<Song> =
         get("getRandomSongs", "size" to size.toString())["randomSongs"].obj()["song"].list().map(::song)
+
+    /** One page of albums, in name order, for the "All songs" page to walk through the library. */
+    suspend fun albumPage(size: Int, offset: Int): List<Album> = albums("alphabeticalByName", size, offset)
+
+    /**
+     * Every song on [albums], read a few albums at a time so the server isn't flooded.
+     * An album that fails is left out rather than failing the whole page.
+     */
+    suspend fun albumSongs(albums: List<Album>): List<Song> = coroutineScope {
+        albums.chunked(ALBUMS_AT_ONCE).flatMap { batch ->
+            batch.map { album ->
+                async { runCatching { album(album.id).second }.getOrDefault(emptyList()) }
+            }.awaitAll().flatten()
+        }
+    }
+
+    /** Albums read at once when the whole library is listed. */
+    private const val ALBUMS_AT_ONCE = 4
 
     /**
      * Tells the server a song is playing ([submission] false) or was played. A play that

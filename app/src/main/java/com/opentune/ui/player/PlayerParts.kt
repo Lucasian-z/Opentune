@@ -846,6 +846,8 @@ fun ArtworkPane(
     musicVideo: Boolean = false,
     /** The playback player's video picture, drawn over the cover while [musicVideo]. */
     videoSurface: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
+    /** A single tap on the cover: opens the lyrics, beside it. */
+    onTap: (() -> Unit)? = null,
 ) {
     val coverShown by animateFloatAsState(if (canvasShowing) 0f else 1f, tween(450), label = "coverOverCanvas")
     val scale by animateFloatAsState(
@@ -930,7 +932,7 @@ fun ArtworkPane(
                 }
             }
         }
-        if (onSeekBy != null) SeekTaps(onSeekBy, scale, Modifier.matchParentSize())
+        if (onSeekBy != null) SeekTaps(onSeekBy, scale, Modifier.matchParentSize(), onSingleTap = onTap)
     }
 }
 
@@ -957,6 +959,8 @@ internal fun SeekTaps(
      * touches, so the swipes under it (next song, up to lyrics and the queue) never saw them.
      */
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
+    /** A single tap, when it isn't a double-tap seek: the cover opens its lyrics. */
+    onSingleTap: (() -> Unit)? = null,
 ) {
     val haptics = com.opentune.ui.components.rememberHaptics()
     val ripple = remember { Animatable(1f) }
@@ -970,13 +974,16 @@ internal fun SeekTaps(
     // and every jump was clamped to the start.
     val seekBy by androidx.compose.runtime.rememberUpdatedState(onSeekBy)
     val areaNow by androidx.compose.runtime.rememberUpdatedState(area)
+    val tapNow by androidx.compose.runtime.rememberUpdatedState(onSingleTap)
     // Its own place in the window, to read [area] in its own coordinates.
     val origin = remember { arrayOf(Offset.Zero) }
     var boxSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     fun local(): androidx.compose.ui.geometry.Rect? = areaNow?.invoke()?.translate(-origin[0])
     Box(
         modifier.onGloballyPositioned { origin[0] = it.boundsInRoot().topLeft; boxSize = it.size }.pointerInput(Unit) {
-            detectTapGestures(onDoubleTap = { o ->
+            detectTapGestures(
+                onTap = { tapNow?.invoke() },
+                onDoubleTap = { o ->
                 val inside = local()
                 // Off the picture (the empty band above or below a wide video): not a seek.
                 if (inside != null && !inside.contains(o)) return@detectTapGestures

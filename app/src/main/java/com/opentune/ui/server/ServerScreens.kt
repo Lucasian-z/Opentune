@@ -341,6 +341,113 @@ private fun androidx.compose.foundation.lazy.LazyListScope.songRows(songs: List<
     }
 }
 
+/**
+ * Every song on the connected server, for Home's "All songs" entry: the albums are walked
+ * a page at a time in name order, and each page's songs are added as it arrives, so a
+ * library of any size opens at once and fills in as the list is scrolled.
+ */
+@Composable
+fun ServerSongsScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val server by Subsonic.server.collectAsState()
+    val current = server
+    var connecting by remember { mutableStateOf(false) }
+    if (connecting) ServerDialog(onDismiss = { connecting = false })
+    if (current == null) {
+        Column(Modifier.fillMaxSize().padding(contentPadding)) {
+            PageHeader(com.opentune.ui.theme.tr("All songs"), onBack = onBack)
+            MessageState(
+                ImageVector.vectorResource(AppIcons.Dns),
+                "No server connected",
+                Modifier.padding(top = 24.dp),
+                message = "Connect your music server to see all its songs here.",
+                action = { Button(onClick = { connecting = true }) { Text("Connect a server") } },
+            )
+        }
+        return
+    }
+
+    val key = "${current.url}|${current.user}"
+    var songs by remember(key) { mutableStateOf<List<Song>>(emptyList()) }
+    var page by remember(key) { androidx.compose.runtime.mutableIntStateOf(0) }
+    var loading by remember(key) { mutableStateOf(false) }
+    var done by remember(key) { mutableStateOf(false) }
+    var error by remember(key) { mutableStateOf<String?>(null) }
+    var retry by remember(key) { androidx.compose.runtime.mutableIntStateOf(0) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+    LaunchedEffect(key, page, retry) {
+        loading = true
+        error = null
+        runCatching {
+            val albums = Subsonic.albumPage(PAGE, page * PAGE)
+            if (albums.isEmpty()) {
+                done = true
+            } else {
+                val found = Subsonic.albumSongs(albums)
+                songs = (songs + found).distinctBy { it.videoId }
+                if (albums.size < PAGE) done = true
+            }
+        }.onFailure { error = it.message }
+        loading = false
+    }
+    // Near the end, the next page of albums is read (once per page of songs that arrived).
+    LaunchedEffect(songs.size, done) {
+        if (done || loading || songs.isEmpty()) return@LaunchedEffect
+        var asked = false
+        androidx.compose.runtime.snapshotFlow { listState.firstVisibleItemIndex }
+            .collect { first ->
+                if (!asked && !loading && first + PAGE_ROWS >= songs.size - PAGE_ROWS) {
+                    asked = true
+                    page++
+                }
+            }
+    }
+
+    LazyColumn(state = listState, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
+        item {
+            PageHeader(com.opentune.ui.theme.tr("All songs"), onBack = onBack, actions = {
+                GlassIconButton(ImageVector.vectorResource(AppIcons.Download), "Download every song on your server", {
+                    ServerDownloads.start(context)
+                })
+            })
+        }
+        item {
+            Text(
+                listOfNotNull(
+                    current.type?.replaceFirstChar { it.uppercase() } ?: "Your server",
+                    current.url.removePrefix("https://").removePrefix("http://"),
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        }
+        item {
+            Text(
+                if (songs.isEmpty() && loading) "Reading your server…" else com.opentune.i18n.Tr.f("{0} songs", songs.size),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+        }
+        error?.let { message ->
+            item { ErrorState(message, onRetry = { retry++ }, modifier = Modifier.padding(top = 12.dp)) }
+        }
+        songRows(songs, actions, "All songs")
+        if (loading && songs.isNotEmpty()) item(key = "loading-more") {
+            Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.Center) {
+                androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+            }
+        }
+    }
+}
+
+/** Albums asked for per page on the All songs page. */
+private const val PAGE = 40
+/** Rows from the end where the next page of albums is read. */
+private const val PAGE_ROWS = 15
+
 @Composable
 private fun AlbumShelf(title: String, albums: List<Subsonic.Album>, nav: ServerNav) {
     Shelf(title = title, items = albums) { a ->

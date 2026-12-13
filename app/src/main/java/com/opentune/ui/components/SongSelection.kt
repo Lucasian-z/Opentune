@@ -173,9 +173,11 @@ fun SongSelectionBar(
                 }
                 if (offerDownload) BarAction(ImageVector.vectorResource(AppIcons.Download), "Download", enabled && inOrder.any { isYouTubeId(it.videoId) }) {
                     val online = inOrder.filter { isYouTubeId(it.videoId) }
-                    online.forEach { Downloads.enqueue(context, it) }
+                    // Songs already saved are skipped rather than fetched again.
+                    val added = online.count { Downloads.enqueue(context, it) }
                     fromList?.keepPicked(online)
-                    com.opentune.data.Pills.done(com.opentune.i18n.Tr.f("Downloading {0} {1}", online.size, if (online.size == 1) "song" else "songs"), context)
+                    if (added == 0) com.opentune.data.Pills.info(com.opentune.i18n.Tr.t("Every song here is downloaded already"), context)
+                    else com.opentune.data.Pills.done(com.opentune.i18n.Tr.f("Downloading {0} {1}", added, if (added == 1) "song" else "songs"), context)
                     selection.clear()
                 }
             }

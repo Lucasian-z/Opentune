@@ -202,6 +202,8 @@ data class PlayerUiState(
     val videoMode: Boolean = false,
     /** The playing song has a music video it can switch to. */
     val videoAvailable: Boolean = false,
+    /** In order, shuffled, one song again, or roaming the favourites: the mode button's state. */
+    val playMode: com.opentune.playback.PlayMode = com.opentune.playback.PlayMode.SEQUENTIAL,
 )
 
 class PlayerActions(
@@ -225,6 +227,8 @@ class PlayerActions(
     val pictureInPicture: (() -> Unit)? = null,
     /** Empties Up next on this device. */
     val clearUpNext: () -> Unit = {},
+    /** Sets the way through the queue; false when roaming had nothing to play. */
+    val setPlayMode: (com.opentune.playback.PlayMode) -> Boolean = { false },
 )
 
 @Composable
@@ -252,6 +256,7 @@ fun PlayerScreen(
     val shuffleMode by vm.shuffleMode.collectAsState()
     val smartShuffleAvailable by vm.smartShuffleAvailable.collectAsState()
     val repeat by vm.repeatMode.collectAsState()
+    val playMode by vm.playMode.collectAsState()
     val duration by vm.durationMs.collectAsState()
     val lyrics by vm.lyrics.collectAsState()
     val queue by vm.queue.collectAsState()
@@ -292,6 +297,7 @@ fun PlayerScreen(
             setVideoMode = vm::setVideoMode,
             pictureInPicture = if (pipAllowed && pipHost != null) ({ pipHost.enterPictureInPicture(); Unit }) else null,
             clearUpNext = vm::clearUpNext,
+            setPlayMode = vm::setPlayMode,
         )
     }
     // One output for the picture wherever it shows, the player, full screen or the small
@@ -334,7 +340,7 @@ fun PlayerScreen(
             shown, isPlaying, isSounding, isBuffering, hasNext, shuffle, repeat, duration,
             lyrics, queue, currentIndex, upNext, sound, theme, ui, source, audioFormat,
             shuffleMode, smartShuffleAvailable, coverVideo, canvasVideo, loadingMessage,
-            videoMode, videoAvailable,
+            videoMode, videoAvailable, playMode,
         ),
         position = rememberPlaybackPosition(vm),
         buffered = vm::bufferedPositionMs,
@@ -1586,7 +1592,13 @@ fun PlayerLayout(
                                             .then(if (docked) Modifier.fitSquare() else Modifier)
                                             .tipAnchor(playerTip)
                                             // Kept built under the lists, the cover page isn't what's under the finger there.
-                                            .swipeRegion(swipeRegions, "cover", on = pane == Pane.COVER),
+                                            .swipeRegion(swipeRegions, "cover", on = pane == Pane.COVER)
+                                            // A tap on the cover opens its lyrics, beside it; the video keeps its own taps.
+                                            .pointerInput(state.videoMode, pane) {
+                                                if (!state.videoMode) androidx.compose.foundation.gestures.detectTapGestures {
+                                                    if (pane == Pane.COVER) toggle(Pane.LYRICS)
+                                                }
+                                            },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         // The cover region's place in the edge-to-edge layout: where the backdrop's
@@ -1688,6 +1700,7 @@ fun PlayerLayout(
                                                         videoSurface = inlineVideo,
                                                         canvasShowing = canvasBehind,
                                                         corner = state.ui.coverCornerDp.dp,
+                                                        onTap = { toggle(Pane.LYRICS) },
                                                     )
                                             }
                                         }
@@ -2244,10 +2257,10 @@ fun PlayerLayout(
                                 }
                                 Spacer(Modifier.height(10.dp))
                                 // The pill's segments are the queue capsule's width; on a screen too narrow
-                                // for three of those between the Lyrics and Queue buttons, they narrow to fit.
+                                // for four of those (shuffle, repeat, autoplay, play mode) between the Lyrics and Queue buttons, they narrow to fit.
                                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().swipeRegion(swipeRegions, "bottom row")) {
                                     val segments = maxOf(
-                                        3,
+                                        4,
                                         listOf(
                                             !apple,
                                             true,
@@ -2365,6 +2378,8 @@ fun PlayerLayout(
                                                         state.repeatMode,
                                                         actions.toggleShuffle,
                                                         actions.cycleRepeat,
+                                                        playMode = state.playMode,
+                                                        onPlayMode = actions.setPlayMode,
                                                         filled = false,
                                                         enabled = enabled
                                                     )

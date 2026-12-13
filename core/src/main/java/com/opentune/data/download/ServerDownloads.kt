@@ -62,17 +62,17 @@ object ServerDownloads {
                             async { runCatching { Subsonic.album(album.id).second }.getOrDefault(emptyList()) }
                         }.awaitAll().flatten()
                     }
-                    songs.forEach { Downloads.enqueue(app, it) }
-                    queued += songs.size
+                    // Only what isn't here yet: a song already saved (or on its way) is left alone.
+                    songs.forEach { if (Downloads.enqueue(app, it)) queued++ }
                     _state.update {
                         it.copy(albumsDone = (it.albumsDone + batch.size).coerceAtMost(albums.size), songsQueued = queued)
                     }
                 }
                 _state.update { it.copy(running = false, albumsDone = albums.size) }
                 if (queued == 0) {
-                    Pills.info(com.opentune.i18n.Tr.t("Your server has no songs to download"), app)
+                    Pills.info(com.opentune.i18n.Tr.t("Every song on your server is downloaded already"), app)
                 } else {
-                    Pills.done(com.opentune.i18n.Tr.f("Downloading {0} songs from your server", queued), app)
+                    Pills.done(com.opentune.i18n.Tr.f("Downloading {0} new songs from your server", queued), app)
                 }
             } catch (e: CancellationException) {
                 _state.update { it.copy(running = false) }

@@ -1890,9 +1890,10 @@ private fun LikedMoreSheet(
             com.opentune.ui.components.MenuRow(ImageVector.vectorResource(AppIcons.Download), "Download all") {
                 close()
                 com.opentune.data.tips.Tips.done(com.opentune.data.tips.Tip.DOWNLOAD)
-                songs.forEach { com.opentune.data.download.Downloads.enqueue(context, it) }
+                val added = songs.count { com.opentune.data.download.Downloads.enqueue(context, it) }
                 fromList?.keepWhole(songs)
-                com.opentune.data.Pills.done(com.opentune.i18n.Tr.f("Downloading {0} songs", songs.size), context)
+                if (added == 0) com.opentune.data.Pills.info(com.opentune.i18n.Tr.t("Every song here is downloaded already"), context)
+                else com.opentune.data.Pills.done(com.opentune.i18n.Tr.f("Downloading {0} songs", added), context)
             }
             com.opentune.ui.components.MenuRow(ImageVector.vectorResource(AppIcons.Share), "Share") {
                 close()
@@ -2401,9 +2402,10 @@ private fun LocalListMoreSheet(
             com.opentune.ui.components.MenuRow(ImageVector.vectorResource(AppIcons.Download), "Download all") {
                 close()
                 com.opentune.data.tips.Tips.done(com.opentune.data.tips.Tip.DOWNLOAD)
-                songs.forEach { Downloads.enqueue(context, it) }
+                val added = songs.count { Downloads.enqueue(context, it) }
                 fromList?.keepWhole(songs)
-                com.opentune.data.Pills.done(com.opentune.i18n.Tr.f("Downloading {0} songs", songs.size), context)
+                if (added == 0) com.opentune.data.Pills.info(com.opentune.i18n.Tr.t("Every song here is downloaded already"), context)
+                else com.opentune.data.Pills.done(com.opentune.i18n.Tr.f("Downloading {0} songs", added), context)
             }
             if (songs.isNotEmpty()) com.opentune.ui.components.MenuRow(ImageVector.vectorResource(AppIcons.PlaylistAdd), "Add all to playlist") { adding = true }
             if (!spotify) {

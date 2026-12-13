@@ -345,10 +345,11 @@ fun AppRoot(vm: PlayerViewModel) {
             playNext = { id -> withSongs(id) { songs -> songs.asReversed().forEach(vm::playNext); com.opentune.data.Pills.done(com.opentune.i18n.Tr.f("{0} songs play next", songs.size)) } },
             addToQueue = { id -> withSongs(id) { songs -> songs.forEach(vm::addToQueue); com.opentune.data.Pills.done(com.opentune.i18n.Tr.f("{0} songs added to the queue", songs.size)) } },
             downloadAll = { id -> withCollection(id) { c ->
-                c.songs.forEach { com.opentune.data.download.Downloads.enqueue(appContext.applicationContext, it) }
+                val added = c.songs.count { com.opentune.data.download.Downloads.enqueue(appContext.applicationContext, it) }
                 // Kept as a list, so Downloads shows it under Playlists with its name and cover.
                 com.opentune.ui.library.DownloadedListInfo(c.browseId, c.title, c.subtitle, c.thumbnailUrl?.takeIf { it.isNotBlank() }).keepWhole(c.songs)
-                com.opentune.data.Pills.done(com.opentune.i18n.Tr.f("Downloading {0} songs", c.songs.size))
+                if (added == 0) com.opentune.data.Pills.info(com.opentune.i18n.Tr.t("Every song here is downloaded already"))
+                else com.opentune.data.Pills.done(com.opentune.i18n.Tr.f("Downloading {0} songs", added))
             } },
             open = { id, type -> fromPlayer { nav.openBrowse(id, type) } },
         )
@@ -818,10 +819,15 @@ fun AppRoot(vm: PlayerViewModel) {
                                 onRecognize = { pages.open("recognize") },
                                 covered = playerCovers,
                                 onOpenSpeedDial = { pages.open("speed-dial") },
+                                onOpenServer = { pages.open("server") },
+                                onOpenAllSongs = { pages.open("server/songs") },
                             )
                         }
                         page("speed-dial") {
                             com.opentune.ui.home.SpeedDialScreen(content, onItemClick = openItem, onBack = { nav.popBackStack() })
+                        }
+                        page("server/songs") {
+                            com.opentune.ui.server.ServerSongsScreen(content, actions, onBack = { nav.popBackStack() })
                         }
                         page(Tab.EXPLORE.route) {
                             ExploreScreen(content, onMoodClick = openMood, onItemClick = openItem, onOpenSettings = { pages.open("settings") })

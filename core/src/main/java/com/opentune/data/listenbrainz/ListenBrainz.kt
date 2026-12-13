@@ -184,8 +184,8 @@ object ListenBrainz {
                         put("track_name", l.track)
                         l.album?.let { put("release_name", it) }
                         put("additional_info", buildJsonObject {
-                            put("media_player", "NepTune")
-                            put("submission_client", "NepTune")
+                            put("media_player", "Outro")
+                            put("submission_client", "Outro")
                             put("submission_client_version", BuildConfig.VERSION_NAME)
                             l.durationMs?.let { put("duration_ms", it) }
                             l.videoId?.let {

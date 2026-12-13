@@ -115,6 +115,9 @@ fun HomeScreen(
     covered: Boolean = false,
     /** Opens every Speed dial pick on a page of its own. */
     onOpenSpeedDial: () -> Unit = {},
+    /** Opens the connected music server's page, and everything stored on it. */
+    onOpenServer: () -> Unit = {},
+    onOpenAllSongs: () -> Unit = {},
 ) {
     val platform = "android"
     val runtime by com.opentune.data.config.RemoteConfig.state.collectAsState()
@@ -384,6 +387,7 @@ fun HomeScreen(
         onRefresh = refreshHome,
         modifier = Modifier.fillMaxSize(),
     ) {
+        val connectedServer by com.opentune.data.subsonic.Subsonic.server.collectAsState()
         LazyColumn(state = listState, contentPadding = contentPadding, modifier = Modifier.fillMaxSize().nestedScroll(covers.scrollWatch)) {
             item(key = "top") {
                 // A greeting for the time of day, by name when signed in, with the
@@ -450,13 +454,11 @@ fun HomeScreen(
             val banner = if (festival.showing || !festival.loaded) null
                 else homeBanner(runtime.banners.filter { platform in it.platforms && it.id !in closedBanners }, runtime.discord)
             if (banner != null) item(key = "remote-banner:${banner.id}") { RemoteBannerCard(banner) }
-            // Home's top stays put: Speed dial, the daylist, Quick picks. Under it, the rows made
-            // for you and YouTube Music's shelves in an order of their own (see HomeLayout).
-            if ("speed-dial" in on && ui.speedDial && speedDial.size >= SPEED_DIAL_MIN) item(key = "speed-dial") {
-                SpeedDialSection(speedDial,
-                    strapline = feed.speedDial?.subtitle?.takeIf { it.isNotBlank() } ?: account?.name?.substringBefore(' ').orEmpty(),
-                    avatarUrl = account?.thumbnailUrl, onItemClick = onItemClick, onOpenAll = onOpenSpeedDial,
-                    title = runtime.title("speed-dial", "Speed dial"))
+            // Home's top stays put: the connected server and All songs, the daylist, Quick picks.
+            // Under it, the rows made for you and YouTube Music's shelves in an order of their own
+            // (see HomeLayout). Speed dial gave its place to the listener's own server.
+            if (connectedServer != null) item(key = "server-home") {
+                HomeServerSection(onOpenServer = onOpenServer, onOpenAllSongs = onOpenAllSongs)
             }
             if ("mixes" in on && ui.homeDaylist && daylist != null) item(key = "daylist") {
                 DaylistHero(daylist) {

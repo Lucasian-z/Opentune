@@ -1024,6 +1024,10 @@ fun ModesPill(
     repeatMode: Int,
     onShuffle: () -> Unit,
     onRepeat: () -> Unit,
+    /** In order, shuffled, one song again, or roaming the favourites. */
+    playMode: com.opentune.playback.PlayMode = com.opentune.playback.PlayMode.SEQUENTIAL,
+    /** Sets the mode; false when roaming had nothing to play. */
+    onPlayMode: (com.opentune.playback.PlayMode) -> Boolean = { true },
     /** False where the caller draws the pill's fill itself (a fill that morphs between pills). */
     filled: Boolean = true,
     /** False while it's fading out of a morphing pill, so taps go to what's coming in. */
@@ -1035,6 +1039,8 @@ fun ModesPill(
     val haptics = com.opentune.ui.components.rememberHaptics()
     val context = LocalContext.current
     val shape = AppShapes.extraLarge
+    var modesOpen by remember { mutableStateOf(false) }
+    Box {
     Row(
         // In a morphing pill the pill's own outline does the rounding, so the lit end segments can reach it.
         Modifier.height(52.dp).then(if (filled) Modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh) else Modifier),
@@ -1093,6 +1099,59 @@ fun ModesPill(
             haptics.pattern(if (autoplay) Haptics.Pattern.OFF else Haptics.Pattern.AUTOPLAY)
             if (!com.opentune.data.connect.Connect.toggleAutoplay()) AppSettings.setAutoplay(!autoplay)
         }
+        VerticalDivider(Modifier.height(30.dp), color = Color.White.copy(alpha = 0.18f))
+        // Four ways through the queue in one button: in order, shuffled, the one song again,
+        // or roaming a shuffle of what's played most and liked.
+        PillSegment(
+            ImageVector.vectorResource(
+                when (playMode) {
+                    com.opentune.playback.PlayMode.SEQUENTIAL -> AppIcons.FormatListBulleted
+                    com.opentune.playback.PlayMode.SHUFFLE -> AppIcons.Shuffle
+                    com.opentune.playback.PlayMode.REPEAT_ONE -> AppIcons.RepeatOne
+                    com.opentune.playback.PlayMode.ROAM -> AppIcons.Explore
+                },
+            ),
+            when (playMode) {
+                com.opentune.playback.PlayMode.SEQUENTIAL -> "Play mode: in order"
+                com.opentune.playback.PlayMode.SHUFFLE -> "Play mode: shuffle"
+                com.opentune.playback.PlayMode.REPEAT_ONE -> "Play mode: repeat one"
+                com.opentune.playback.PlayMode.ROAM -> "Play mode: roam"
+            },
+            playMode != com.opentune.playback.PlayMode.SEQUENTIAL,
+            SegmentMotion.WIGGLE,
+            enabled = enabled,
+        ) {
+            haptics.tick()
+            modesOpen = true
+        }
+    }
+    if (modesOpen) {
+        com.opentune.ui.components.ChoiceSheet(
+            title = "Play mode",
+            options = listOf(
+                com.opentune.playback.PlayMode.SEQUENTIAL,
+                com.opentune.playback.PlayMode.SHUFFLE,
+                com.opentune.playback.PlayMode.REPEAT_ONE,
+                com.opentune.playback.PlayMode.ROAM,
+            ),
+            selected = playMode,
+            label = {
+                when (it) {
+                    com.opentune.playback.PlayMode.SEQUENTIAL -> "In order · One song after another, then it stops"
+                    com.opentune.playback.PlayMode.SHUFFLE -> "Shuffle · The songs still to come, in a random order"
+                    com.opentune.playback.PlayMode.REPEAT_ONE -> "Repeat this song · The same song again and again"
+                    com.opentune.playback.PlayMode.ROAM -> "Roam · A shuffle of the songs you play most and like"
+                }
+            },
+            onSelect = { mode ->
+                haptics.tick()
+                if (!onPlayMode(mode) && mode == com.opentune.playback.PlayMode.ROAM) {
+                    com.opentune.data.Pills.info("Nothing played or liked yet to roam", context)
+                }
+            },
+            onDismiss = { modesOpen = false },
+        )
+    }
     }
 }
 

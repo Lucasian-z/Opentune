@@ -444,7 +444,7 @@ object RecognizeOverlay {
             flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
             this.width = width
             height = WindowManager.LayoutParams.WRAP_CONTENT
-            title = "NepTune: What's this song?"
+            title = "Outro: What's this song?"
         }
 
     // The in-app hint offering "Display over other apps".

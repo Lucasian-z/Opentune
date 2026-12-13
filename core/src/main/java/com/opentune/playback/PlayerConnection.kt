@@ -15,6 +15,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.opentune.data.innertube.StreamResolver
 import com.opentune.data.innertube.VideoQuality
+import com.opentune.data.history.History
 import com.opentune.data.library.LibraryStore
 import com.opentune.data.model.QueueTier
 import com.opentune.data.model.Song
@@ -121,6 +122,13 @@ class PlayerConnection(private val context: Context) {
 
     private val _repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
     val repeatMode = _repeatMode.asStateFlow()
+
+    /**
+     * Roaming: the queue was made from the songs played most and liked (see [setPlayMode]),
+     * so the mode reads as [PlayMode.ROAM] rather than as plain shuffle, which it also is.
+     */
+    private val _roaming = MutableStateFlow(false)
+    val roaming = _roaming.asStateFlow()
 
     private val _durationMs = MutableStateFlow(0L)
     val durationMs = _durationMs.asStateFlow()
@@ -416,6 +424,7 @@ class PlayerConnection(private val context: Context) {
         PlaybackRequests.startAsVideo(song.videoId.takeIf { asVideo })
         _error.value = null
         _source.value = source
+        _roaming.value = false
         endSmartShuffle()
         SmartShuffle.clear()
         val kept = handQueued(controller)
@@ -465,6 +474,7 @@ class PlayerConnection(private val context: Context) {
         PlaybackRequests.startAsVideo(null)
         val controller = controller ?: return
         if (songs.isEmpty()) return
+        _roaming.value = false
         // A song picked in a list while shuffle is on plays first, and the rest of the list
         // comes shuffled after it, so shuffle stays on rather than going off with each tap.
         val keepShuffle = !shuffle && !smart && fromList && songs.size > 1 && _shuffleMode.value == ShuffleMode.ON
@@ -719,6 +729,7 @@ class PlayerConnection(private val context: Context) {
      */
     fun cycleShuffle(): ShuffleMode {
         val controller = controller ?: return _shuffleMode.value
+        _roaming.value = false
         val from = _shuffleMode.value
         when (from.next(_smartShuffleAvailable.value)) {
             ShuffleMode.ON -> shuffleUpcoming(controller)
@@ -873,11 +884,72 @@ class PlayerConnection(private val context: Context) {
     /** Off, then repeat the whole queue, then repeat the current track. */
     fun cycleRepeatMode() {
         val controller = controller ?: return
+        _roaming.value = false
         controller.repeatMode = when (controller.repeatMode) {
             Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
             Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
             else -> Player.REPEAT_MODE_OFF
         }
+    }
+
+    /**
+     * Sets the player's way through the queue: in order, shuffled, one song again, or roaming
+     * the favourites. False when roaming had nothing to roam yet (no plays and no likes).
+     */
+    fun setPlayMode(mode: PlayMode): Boolean {
+        val controller = controller ?: return false
+        when (mode) {
+            PlayMode.SEQUENTIAL -> {
+                _roaming.value = false
+                controller.repeatMode = Player.REPEAT_MODE_OFF
+                shuffleOff()
+            }
+            PlayMode.SHUFFLE -> {
+                _roaming.value = false
+                controller.repeatMode = Player.REPEAT_MODE_OFF
+                shuffleOn()
+            }
+            PlayMode.REPEAT_ONE -> {
+                _roaming.value = false
+                shuffleOff()
+                controller.repeatMode = Player.REPEAT_MODE_ONE
+            }
+            PlayMode.ROAM -> {
+                val songs = roamSongs()
+                if (songs.isEmpty()) return false
+                // Shuffle off first, so the new queue isn't shuffled twice by the old mode.
+                shuffleOff()
+                // A roam loops its set, so the wandering carries on rather than stopping at the end.
+                controller.repeatMode = Player.REPEAT_MODE_ALL
+                playAll(songs, 0, shuffle = true, source = "Roam", fromList = false)
+                _roaming.value = true
+            }
+        }
+        return true
+    }
+
+    /** The shuffle button's states, stepped to off without crossing into smart shuffle's queue rebuild. */
+    private fun shuffleOff() {
+        var guard = 0
+        while (_shuffleMode.value != ShuffleMode.OFF && guard++ < 4) cycleShuffle()
+    }
+
+    /** Shuffle on, from whatever state the button was in. */
+    private fun shuffleOn() {
+        shuffleOff()
+        if (_shuffleMode.value == ShuffleMode.OFF) cycleShuffle()
+    }
+
+    /**
+     * What roaming wanders: the songs played most on this phone, then the liked ones, each
+     * once. [playAll] shuffles the list, so no run is the same twice.
+     */
+    private fun roamSongs(limit: Int = 200): List<Song> {
+        val mostPlayed = History.records.value.groupBy { it.videoId }.entries
+            .sortedByDescending { it.value.size }
+            .mapNotNull { it.value.firstOrNull()?.toSong() }
+        val liked = LibraryStore.liked.value.map { it.toSong() }
+        return (mostPlayed + liked).distinctBy { it.videoId }.take(limit)
     }
 
     /** Queues [song] right after the current track. */

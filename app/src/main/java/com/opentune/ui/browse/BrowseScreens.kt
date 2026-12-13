@@ -1250,9 +1250,10 @@ private fun ListMoreSheet(c: com.opentune.data.Collection, isAlbum: Boolean, act
             com.opentune.ui.components.MenuRow(ImageVector.vectorResource(AppIcons.Download), "Download all") {
                 close()
                 com.opentune.data.tips.Tips.done(com.opentune.data.tips.Tip.DOWNLOAD)
-                c.songs.forEach { com.opentune.data.download.Downloads.enqueue(context, it) }
+                val added = c.songs.count { com.opentune.data.download.Downloads.enqueue(context, it) }
                 fromList?.keepWhole(c.songs)
-                com.opentune.data.Pills.done(com.opentune.i18n.Tr.f("Downloading {0} songs", c.songs.size), context)
+                if (added == 0) com.opentune.data.Pills.info(com.opentune.i18n.Tr.t("Every song here is downloaded already"), context)
+                else com.opentune.data.Pills.done(com.opentune.i18n.Tr.f("Downloading {0} songs", added), context)
             }
             val watches by com.opentune.data.connect.Connect.watches.collectAsState()
             watches.forEach { w ->

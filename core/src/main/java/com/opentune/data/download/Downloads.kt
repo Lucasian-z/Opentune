@@ -241,22 +241,27 @@ object Downloads {
         return File(folder, "$videoId.lyrics.json")
     }
 
+    /**
+     * Queues [song] for offline listening. False when it's already downloaded, on its way,
+     * or waiting — so a bulk download only asks for the songs it hasn't got yet.
+     */
     @Synchronized
-    fun enqueue(context: Context, song: Song) {
+    fun enqueue(context: Context, song: Song): Boolean {
         // YouTube songs and songs from the listener's own Subsonic/Navidrome server are kept offline;
         // anything else (a station, a podcast, a local file) already has its own copy here.
-        if (!com.opentune.data.isYouTubeId(song.videoId) && !Subsonic.isSubsonic(song.videoId)) return
+        if (!com.opentune.data.isYouTubeId(song.videoId) && !Subsonic.isSubsonic(song.videoId)) return false
         val existing = _entries.value[song.videoId]
         // An explicit download keeps this copy permanently, outside the smart budget.
         if (existing?.smartDownload == true) put(song.videoId) { (it ?: existing).copy(smartDownload = false) }
         if (existing?.state == DownloadState.DONE || existing?.state == DownloadState.DOWNLOADING ||
-            (existing?.state == DownloadState.QUEUED && !existing.smartDownload)) return
+            (existing?.state == DownloadState.QUEUED && !existing.smartDownload)) return false
         // A promoted queued copy uses the listener's manual-download constraints.
         // A device with its own rules (the watch), and a server's own file, never ask for lossless.
         val preferred = if (DownloadRules.device != null || Subsonic.isSubsonic(song.videoId)) null
             else com.opentune.data.lossless.ExternalStreams.downloadPreference(song.videoId)
         schedule(context, SongRef.of(song), preferred != null || existing?.preferLossless == true,
             preferred?.key ?: existing?.preferredRenditionKey)
+        return true
     }
 
     @Synchronized
