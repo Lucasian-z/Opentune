@@ -954,13 +954,13 @@ internal fun SeekTaps(
     area: (() -> androidx.compose.ui.geometry.Rect?)? = null,
     /** [area]'s corners. */
     areaCorner: androidx.compose.ui.unit.Dp = 28.dp,
+    /** A single tap, when it isn't a double-tap seek: the cover opens its lyrics. */
+    onSingleTap: (() -> Unit)? = null,
     /**
      * What the taps go round. Wrapped, not covered: a layer laid over a cover took its
      * touches, so the swipes under it (next song, up to lyrics and the queue) never saw them.
      */
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
-    /** A single tap, when it isn't a double-tap seek: the cover opens its lyrics. */
-    onSingleTap: (() -> Unit)? = null,
 ) {
     val haptics = com.opentune.ui.components.rememberHaptics()
     val ripple = remember { Animatable(1f) }

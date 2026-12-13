@@ -29,6 +29,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1595,7 +1596,7 @@ fun PlayerLayout(
                                             .swipeRegion(swipeRegions, "cover", on = pane == Pane.COVER)
                                             // A tap on the cover opens its lyrics, beside it; the video keeps its own taps.
                                             .pointerInput(state.videoMode, pane) {
-                                                if (!state.videoMode) androidx.compose.foundation.gestures.detectTapGestures {
+                                                if (!state.videoMode) detectTapGestures {
                                                     if (pane == Pane.COVER) toggle(Pane.LYRICS)
                                                 }
                                             },
