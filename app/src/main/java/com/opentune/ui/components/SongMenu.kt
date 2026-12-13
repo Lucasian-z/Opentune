@@ -151,6 +151,8 @@ fun SongMenuSheet(
     val menuAsPage = asPage || com.opentune.data.settings.AppSettings.ui.collectAsState().value.liteThreeDotMenu
     // Files on this phone and songs on your server: no YouTube actions.
     val local = !isYouTubeId(song.videoId)
+    // A server's song isn't a YouTube one, but it can still be kept for offline listening.
+    val serverSong = com.opentune.data.subsonic.Subsonic.isSubsonic(song.videoId)
     var pickPlaylist by remember { mutableStateOf(false) }
     var ringtone by remember { mutableStateOf(false) }
     val close = onDismiss
@@ -186,7 +188,7 @@ fun SongMenuSheet(
             QuickAction(if (isLiked) ImageVector.vectorResource(AppIcons.Favorite) else ImageVector.vectorResource(AppIcons.FavoriteBorder), if (isLiked) "Liked" else "Like", active = isLiked, tint = tint) {
                 LibraryStore.setLiked(song, !isLiked)
             }
-            if (!local) {
+            if (!local || serverSong) {
                 val (icon, label) = when (download?.state) {
                     DownloadState.DONE -> ImageVector.vectorResource(AppIcons.DeleteOutline) to "Remove"
                     DownloadState.QUEUED -> ImageVector.vectorResource(AppIcons.Close) to when (Downloads.waitReason(context, download)) {
@@ -229,7 +231,7 @@ fun SongMenuSheet(
         val card = LocalFloatingCard.current
         val close: () -> Unit = { card?.close() ?: onDismiss() }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            if (!local && download != null) {
+            if ((!local || serverSong) && download != null) {
                 val downloading = download.state == DownloadState.QUEUED || download.state == DownloadState.DOWNLOADING
                 // What the saved copy is (format, quality, where it came from), or how far its lossless replacement is.
                 val upgrade = download.upgrade

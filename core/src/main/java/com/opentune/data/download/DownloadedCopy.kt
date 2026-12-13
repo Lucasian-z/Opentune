@@ -150,5 +150,6 @@ object DownloadedCopy {
 
     /** "Download again in lossless" is offered for a finished copy that isn't lossless, when an add-on can supply one. */
     fun canRedownloadLossless(entry: DownloadEntry, addonCanDownload: Boolean): Boolean =
-        addonCanDownload && entry.state == DownloadState.DONE && entry.upgrade == null && !lossless(entry)
+        addonCanDownload && entry.state == DownloadState.DONE && entry.upgrade == null &&
+            !lossless(entry) && !com.opentune.data.subsonic.Subsonic.isSubsonic(entry.song.videoId)
 }

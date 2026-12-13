@@ -9,11 +9,19 @@ import com.opentune.data.model.Song
 import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -67,7 +75,15 @@ object Subsonic {
 
     data class Results(val artists: List<Artist>, val albums: List<Album>, val songs: List<Song>)
 
+    /** A play that couldn't be sent (offline, or the server was unreachable), kept for the next connection. */
+    @Serializable
+    private data class PendingScrobble(val id: String, val at: Long, val server: String)
+
     private val json = Json { ignoreUnknownKeys = true }
+    private val pendingSerializer = ListSerializer(PendingScrobble.serializer())
+    private val pendingLock = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var flushJob: Job? = null
     private var prefs: SharedPreferences? = null
     private val _server = MutableStateFlow<Server?>(null)
     val server: StateFlow<Server?> = _server.asStateFlow()
@@ -80,6 +96,7 @@ object Subsonic {
         val token = p.getString(K_TOKEN, null)
         val salt = p.getString(K_SALT, null)
         if (url != null && user != null && token != null && salt != null) _server.value = Server(url, user, token, salt, p.getString(K_TYPE, null))
+        flushPendingScrobbles()
     }
 
     fun isSubsonic(id: String) = id.startsWith(PREFIX)
@@ -108,6 +125,7 @@ object Subsonic {
                         putString(K_TYPE, server.type)
                     }
                     _server.value = server
+                    flushPendingScrobbles()
                     return@runCatching server
                 }
                 lastError = pinged.exceptionOrNull()
@@ -121,8 +139,8 @@ object Subsonic {
         _server.value = null
     }
 
-    suspend fun albums(type: String = "newest", size: Int = 40): List<Album> =
-        get("getAlbumList2", "type" to type, "size" to size.toString())["albumList2"].obj()["album"].list().map(::album)
+    suspend fun albums(type: String = "newest", size: Int = 40, offset: Int = 0): List<Album> =
+        get("getAlbumList2", "type" to type, "size" to size.toString(), "offset" to offset.toString())["albumList2"].obj()["album"].list().map(::album)
 
     suspend fun album(id: String): Pair<Album, List<Song>> {
         val a = get("getAlbum", "id" to id)["album"].obj()
@@ -153,11 +171,66 @@ object Subsonic {
     suspend fun randomSongs(size: Int = 50): List<Song> =
         get("getRandomSongs", "size" to size.toString())["randomSongs"].obj()["song"].list().map(::song)
 
-    /** Tells the server a song is playing ([submission] false) or was played. */
+    /**
+     * Tells the server a song is playing ([submission] false) or was played. A play that
+     * can't be delivered — offline, or the server is unreachable — is kept and sent again
+     * the next time the server answers, so an offline listen still counts there.
+     */
     suspend fun scrobble(songId: String, timeMs: Long, submission: Boolean) {
+        val server = _server.value ?: return
         val id = songId.removePrefix(PREFIX)
-        runCatching { get("scrobble", "id" to id, "time" to timeMs.toString(), "submission" to submission.toString()) }
+        val ok = runCatching { get("scrobble", "id" to id, "time" to timeMs.toString(), "submission" to submission.toString()) }
             .onFailure { Log.w(TAG, "scrobble failed", it) }
+            .isSuccess
+        if (ok) {
+            // A now-playing call online is also the first moment a queued play can go out again.
+            flushPendingScrobbles()
+            return
+        }
+        if (!submission) return
+        pendingLock.withLock { addPendingLocked(server, id, timeMs) }
+    }
+
+    /** Sends the plays kept while the server was unreachable; does nothing while a flush is already running. */
+    fun flushPendingScrobbles() {
+        val server = _server.value ?: return
+        if (prefs == null || flushJob?.isActive == true) return
+        flushJob = scope.launch {
+            pendingLock.withLock {
+                val key = serverKey(server)
+                val kept = pendingNow()
+                if (kept.isEmpty()) return@withLock
+                val unsent = mutableListOf<PendingScrobble>()
+                var failing = false
+                for (play in kept) {
+                    if (play.server != key || failing) { unsent += play; continue }
+                    val sent = runCatching {
+                        call(server, "scrobble", "id" to play.id, "time" to play.at.toString(), "submission" to "true")
+                    }.isSuccess
+                    if (!sent) { failing = true; unsent += play }
+                }
+                savePending(unsent)
+            }
+        }
+    }
+
+    private fun serverKey(s: Server) = "${s.url}|${s.user}"
+
+    private fun pendingNow(): List<PendingScrobble> =
+        prefs?.getString(K_PENDING, null)
+            ?.let { runCatching { json.decodeFromString(pendingSerializer, it) }.getOrNull() }
+            .orEmpty()
+
+    private fun savePending(plays: List<PendingScrobble>) {
+        prefs?.edit { putString(K_PENDING, json.encodeToString(pendingSerializer, plays)) }
+    }
+
+    private fun addPendingLocked(server: Server, id: String, at: Long) {
+        val key = serverKey(server)
+        val plays = pendingNow().toMutableList()
+        if (plays.any { it.id == id && it.at == at && it.server == key }) return
+        plays += PendingScrobble(id, at, key)
+        savePending(plays.takeLast(MAX_PENDING_SCROBBLES))
     }
 
     /** The song's file as stored: no transcoding, so lossless stays lossless. */
@@ -296,4 +369,8 @@ object Subsonic {
     private const val K_TOKEN = "token"
     private const val K_SALT = "salt"
     private const val K_TYPE = "type"
+    private const val K_PENDING = "pending-plays"
+
+    /** Plays kept for an offline stretch: the newest, so a long one can't grow without bound. */
+    private const val MAX_PENDING_SCROBBLES = 500
 }

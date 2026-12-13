@@ -346,6 +346,8 @@ fun SongContextMenu(
     val isLiked = liked.any { it.videoId == song.videoId }
     val download = downloads[song.videoId]
     val local = !isYouTubeId(song.videoId)
+    // A song from the listener's own server can be downloaded even though it isn't a YouTube one.
+    val serverSong = com.opentune.data.subsonic.Subsonic.isSubsonic(song.videoId)
     val watches by com.opentune.data.connect.Connect.watches.collectAsState()
     // What follows the menu once it's gone: a playlist picker, or the full menu.
     var next by remember { mutableStateOf<String?>(null) }
@@ -363,7 +365,7 @@ fun SongContextMenu(
         if (actions != null) add(MenuEntry("Dislike", ImageVector.vectorResource(AppIcons.ThumbDownOffAlt), 0) { actions.dislike(song) })
         add(MenuEntry("Add to playlist", ImageVector.vectorResource(AppIcons.PlaylistAdd), 0) { next = "playlist" })
         onRemoveFromPlaylist?.let { add(MenuEntry("Remove from this playlist", ImageVector.vectorResource(AppIcons.RemoveCircleOutline), 0) { it() }) }
-        if (!local) add(
+        if (!local || serverSong) add(
             when (download?.state) {
                 DownloadState.DONE -> MenuEntry("Remove download", ImageVector.vectorResource(AppIcons.DeleteOutline)) { Downloads.remove(context, song.videoId) }
                 DownloadState.QUEUED, DownloadState.DOWNLOADING -> MenuEntry("Cancel download", ImageVector.vectorResource(AppIcons.DeleteOutline)) { Downloads.remove(context, song.videoId) }

@@ -24,6 +24,7 @@ import com.opentune.data.model.PLAYER_ART_PX
 import com.opentune.data.model.Song
 import com.opentune.data.model.artworkAt
 import com.opentune.data.settings.AppSettings
+import com.opentune.data.subsonic.Subsonic
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -242,15 +243,18 @@ object Downloads {
 
     @Synchronized
     fun enqueue(context: Context, song: Song) {
-        if (!com.opentune.data.isYouTubeId(song.videoId)) return
+        // YouTube songs and songs from the listener's own Subsonic/Navidrome server are kept offline;
+        // anything else (a station, a podcast, a local file) already has its own copy here.
+        if (!com.opentune.data.isYouTubeId(song.videoId) && !Subsonic.isSubsonic(song.videoId)) return
         val existing = _entries.value[song.videoId]
         // An explicit download keeps this copy permanently, outside the smart budget.
         if (existing?.smartDownload == true) put(song.videoId) { (it ?: existing).copy(smartDownload = false) }
         if (existing?.state == DownloadState.DONE || existing?.state == DownloadState.DOWNLOADING ||
             (existing?.state == DownloadState.QUEUED && !existing.smartDownload)) return
         // A promoted queued copy uses the listener's manual-download constraints.
-        // A device with its own rules (the watch) never asks for lossless.
-        val preferred = if (DownloadRules.device != null) null else com.opentune.data.lossless.ExternalStreams.downloadPreference(song.videoId)
+        // A device with its own rules (the watch), and a server's own file, never ask for lossless.
+        val preferred = if (DownloadRules.device != null || Subsonic.isSubsonic(song.videoId)) null
+            else com.opentune.data.lossless.ExternalStreams.downloadPreference(song.videoId)
         schedule(context, SongRef.of(song), preferred != null || existing?.preferLossless == true,
             preferred?.key ?: existing?.preferredRenditionKey)
     }
@@ -274,6 +278,8 @@ object Downloads {
      */
     @Synchronized
     fun downloadAgainLossless(context: Context, videoId: String): Boolean {
+        // A server's copy is already the file the server stores; there's no better rendition to fetch.
+        if (Subsonic.isSubsonic(videoId)) return false
         val e = _entries.value[videoId]?.takeIf { it.state == DownloadState.DONE && it.upgrade == null } ?: return false
         schedule(context, e.song, preferLossless = true, upgradeOf = e)
         return true
@@ -450,7 +456,7 @@ object Downloads {
     fun retry(context: Context, videoId: String) {
         val e = _entries.value[videoId]?.takeIf { it.state == DownloadState.FAILED } ?: return
         remove(context, videoId)
-        val preferred = com.opentune.data.lossless.ExternalStreams.downloadPreference(videoId)
+        val preferred = if (Subsonic.isSubsonic(videoId)) null else com.opentune.data.lossless.ExternalStreams.downloadPreference(videoId)
         schedule(context, e.song, e.preferLossless || preferred != null, preferred?.key ?: e.preferredRenditionKey, e.smartDownload)
     }
 
@@ -594,13 +600,25 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         publish { it.copy(state = DownloadState.DOWNLOADING, error = null) }
         var addon: com.opentune.data.addons.AddonStream? = null
         var fromSaavn = false
+        val fromServer = Subsonic.isSubsonic(id)
+        var serverCodec: String? = null
         return try {
             val maxKbps = rules?.maxKbps ?: AppSettings.library.value.downloadQuality.maxKbps
-            val exporting = rules == null && !entry.smartDownload && AppSettings.library.value.exportDownloads && DownloadExport.supported
+            val exporting = rules == null && !entry.smartDownload && !fromServer &&
+                AppSettings.library.value.exportDownloads && DownloadExport.supported
             val dir = jobDir.apply { mkdirs() }
             // A playlist queues every song at once; a few at a time each get the
             // bandwidth, and YouTube isn't asked for dozens of streams together.
-            val target = songsAtOnce.withPermit {
+            val target = if (fromServer) {
+                // The server's own file, as it stores it: no transcoding, so its FLAC stays FLAC.
+                songsAtOnce.withPermit {
+                    checkSmartPolicy(force = true)
+                    val url = Subsonic.streamUrl(id) ?: throw IOException("The music server isn't connected")
+                    File(dir, "$id.audio").also { file ->
+                        fetch(url, File(dir, "$id.part"), file, entry.song.title) { p -> publish { it.copy(progress = p) } }
+                    }
+                }
+            } else songsAtOnce.withPermit {
                 checkSmartPolicy(force = true)
                 // Lossless: every add-on that allows downloads and has this recording verified,
                 // best file first; one that won't hand its file over is passed over for the
@@ -677,16 +695,27 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     }
                 }
             }
-            val art = runCatching { fetchArt(entry.song.thumbnailUrl.artworkAt(PLAYER_ART_PX), File(dir, "$id.jpg")) }.getOrNull()
+            if (fromServer) serverCodec = DownloadAudio.codec(target)
+            val artUrl = if (fromServer) Subsonic.resolveCover(entry.song.thumbnailUrl, PLAYER_ART_PX)
+                else entry.song.thumbnailUrl.artworkAt(PLAYER_ART_PX)
+            val art = runCatching { fetchArt(artUrl, File(dir, "$id.jpg")) }.getOrNull()
             publish {
                 it.copy(
                     state = DownloadState.DONE, progress = 1f, path = target.path, artPath = art?.path,
-                    bytes = target.length(), loudnessDb = if (addon == null && !fromSaavn) StreamResolver.loudnessDbFor(id) else null,
-                    source = addon?.provider ?: if (fromSaavn) "JioSaavn · 320 kbps" else null, bits = addon?.bits, sampleRate = addon?.sampleRate,
-                    codec = addon?.codec,
+                    bytes = target.length(),
+                    loudnessDb = if (!fromServer && addon == null && !fromSaavn) StreamResolver.loudnessDbFor(id) else null,
+                    source = when {
+                        fromServer -> serverName()
+                        addon != null -> addon?.provider
+                        fromSaavn -> "JioSaavn · 320 kbps"
+                        else -> null
+                    },
+                    bits = if (fromServer) null else addon?.bits,
+                    sampleRate = if (fromServer) null else addon?.sampleRate,
+                    codec = if (fromServer) serverCodec else addon?.codec,
                 )
             }
-            if (upgrading) com.opentune.data.Pills.done(com.opentune.i18n.Tr.f("{0} is now downloaded in lossless", entry.song.title), applicationContext)
+            if (upgrading && !fromServer) com.opentune.data.Pills.done(com.opentune.i18n.Tr.f("{0} is now downloaded in lossless", entry.song.title), applicationContext)
             // A copy in the Music folder for other apps, when asked for and the format allows.
             if (exporting && DownloadExport.compatible(target)) {
                 DownloadExport.publish(applicationContext, entry.song, target)?.let { uri ->
@@ -694,9 +723,11 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 }
             }
             // Lyrics too, so they show offline; a miss doesn't fail the download.
-            runCatching {
+            if (!fromServer) runCatching {
                 LyricsRepository.saveOffline(id, entry.song.title, entry.song.artist, parseDuration(entry.song.durationText))
             }
+            // A play kept while offline can go out now that the server has answered a download.
+            if (fromServer) Subsonic.flushPendingScrobbles()
             Result.success()
         } catch (e: CancellationException) {
             throw e
@@ -769,6 +800,10 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         }
         return file
     }
+
+    /** How a server's own file is labelled: its type ("Navidrome"), or a plain name when it doesn't say. */
+    private fun serverName(): String =
+        Subsonic.server.value?.type?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() } ?: "Your server"
 
     private fun foregroundInfo(title: String, progress: Float): ForegroundInfo {
         val nm = applicationContext.getSystemService(NotificationManager::class.java)

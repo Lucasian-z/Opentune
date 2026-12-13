@@ -46,9 +46,11 @@ fun trackUri(videoId: String): Uri = when {
     // A song from Telegram streams through TDLib from its message; Uri.EMPTY fails the item
     // cleanly when it's gone from the library or Telegram has been signed out since.
     com.opentune.data.telegram.Telegram.isTelegram(videoId) -> com.opentune.data.telegram.Telegram.uriOf(videoId)
-    // Your own server streams the stored file directly; Uri.EMPTY fails the
-    // item cleanly if the server has been disconnected since it was queued.
-    Subsonic.isSubsonic(videoId) -> Subsonic.streamUrl(videoId)?.let(Uri::parse) ?: Uri.EMPTY
+    // Your own server's song plays its downloaded file when there is one, so it keeps
+    // playing offline; otherwise it streams the stored file directly. Uri.EMPTY fails
+    // the item cleanly if the server has been disconnected since it was queued.
+    Subsonic.isSubsonic(videoId) -> Downloads.fileFor(videoId)?.let(Uri::fromFile)
+        ?: Subsonic.streamUrl(videoId)?.let(Uri::parse) ?: Uri.EMPTY
     // A station streams from its own server.
     Radio.isRadio(videoId) -> Radio.streamUrl(videoId)?.let(Uri::parse) ?: Uri.EMPTY
     // An audiobook's chapter plays straight from the Internet Archive.

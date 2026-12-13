@@ -1957,7 +1957,6 @@ class PlaybackService : MediaLibraryService() {
                 scrobbled = true
                 LastFm.scrobble(song, listenStartedAt, known)
                 ListenBrainz.listened(song, listenStartedAt, known)
-                if (Subsonic.isSubsonic(song.videoId)) scope.launch { Subsonic.scrobble(song.videoId, listenStartedAt, submission = true) }
             }
             if (listenRecord != null) continue
             val duration = known ?: Long.MAX_VALUE
@@ -1965,6 +1964,10 @@ class PlaybackService : MediaLibraryService() {
             if (heard >= threshold) {
                 listenRecord = History.record(song, heard)
                 com.opentune.data.Usage.played()
+                // A server song's play goes to the server as it joins this device's own statistics.
+                if (Subsonic.isSubsonic(song.videoId)) {
+                    scope.launch { Subsonic.scrobble(song.videoId, listenStartedAt, submission = true) }
+                }
             }
         }
     }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import com.opentune.ui.theme.Icon
 import com.opentune.ui.theme.Text
 import androidx.compose.runtime.Composable
@@ -29,8 +30,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.opentune.data.download.ServerDownloads
 import com.opentune.data.model.BrowseType
 import com.opentune.data.model.ROW_ART_PX
 import com.opentune.data.model.Song
@@ -75,7 +78,9 @@ private class ServerHome(
 /** Your own server's front page: search, new and favourite albums, playlists, artists. */
 @Composable
 fun ServerScreen(contentPadding: PaddingValues, actions: SongActions, nav: ServerNav, onBack: () -> Unit) {
+    val context = LocalContext.current
     val server by Subsonic.server.collectAsState()
+    val serverDownload by ServerDownloads.state.collectAsState()
     var connecting by remember { mutableStateOf(false) }
     if (connecting) ServerDialog(onDismiss = { connecting = false })
     val current = server
@@ -115,6 +120,9 @@ fun ServerScreen(contentPadding: PaddingValues, actions: SongActions, nav: Serve
         item {
             PageHeader("Your music server", onBack = onBack, actions = {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GlassIconButton(ImageVector.vectorResource(AppIcons.Download), "Download every song on your server", {
+                        ServerDownloads.start(context)
+                    })
                     GlassIconButton(ImageVector.vectorResource(AppIcons.Shuffle), "Shuffle the whole server", {
                         scope.launch {
                             runCatching { Subsonic.randomSongs(100) }.getOrNull()?.takeIf { it.isNotEmpty() }
@@ -132,6 +140,33 @@ fun ServerScreen(contentPadding: PaddingValues, actions: SongActions, nav: Serve
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
+        }
+        if (serverDownload.running || serverDownload.songsQueued > 0 || serverDownload.error != null) {
+            item(key = "server-download") {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val summary = when {
+                        serverDownload.error != null -> com.opentune.i18n.Tr.f("Couldn't download from your server: {0}", serverDownload.error)
+                        serverDownload.running && serverDownload.albumsTotal == 0 -> com.opentune.i18n.Tr.t("Finding every song on your server…")
+                        serverDownload.running -> com.opentune.i18n.Tr.f(
+                            "{0} songs queued · {1} of {2} albums",
+                            serverDownload.songsQueued, serverDownload.albumsDone, serverDownload.albumsTotal,
+                        )
+                        else -> com.opentune.i18n.Tr.f("{0} songs queued for download", serverDownload.songsQueued)
+                    }
+                    Text(
+                        summary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (serverDownload.running) {
+                        TextButton(onClick = { ServerDownloads.stop() }) { Text(com.opentune.ui.theme.tr("Stop")) }
+                    }
+                }
+            }
         }
         item {
             OutlinedTextField(
