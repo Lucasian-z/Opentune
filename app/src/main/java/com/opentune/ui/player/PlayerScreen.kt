@@ -1715,7 +1715,8 @@ fun PlayerLayout(
                                             if (state.ui.doubleTapSeek && !ownTaps) SeekTaps(
                                                 seekBy,
                                                 1f,
-                                                Modifier.matchParentSize()
+                                                Modifier.matchParentSize(),
+                                                onSingleTap = { if (pane == Pane.COVER) toggle(Pane.LYRICS) },
                                             ) { design() } else design()
                                         }
                                         // The video's pane: built as soon as the song has a video and
@@ -1760,6 +1761,7 @@ fun PlayerLayout(
                                                 // The video's box, shorter than the square the cover takes.
                                                 area = { videoBoxAt[0] },
                                                 areaCorner = videoBoxCorner(fullStyle, state.ui.coverCornerDp.dp),
+                                                onSingleTap = { if (pane == Pane.COVER) toggle(Pane.LYRICS) },
                                             ) { videoPane() } else videoPane()
                                         }
                                     }
