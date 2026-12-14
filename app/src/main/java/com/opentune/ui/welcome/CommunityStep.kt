@@ -42,18 +42,15 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.opentune.ui.components.Support
 import com.opentune.ui.components.glass
-import com.opentune.ui.settings.DISCORD_BLURPLE
-import com.opentune.ui.settings.discordLogo
 import com.opentune.ui.settings.githubLogo
 import com.opentune.ui.theme.AppIcons
 import com.opentune.ui.theme.Icon
 import com.opentune.ui.theme.Text
 
-/** The project's two front doors, as the remote config names them when they're opened. */
+/** The project's front door, as the remote config names it when it's opened. */
 internal object CommunityLinks {
     /** OpenTune on GitHub, read when opened so a link changed from the dashboard is followed. */
     val github: String get() = Support.REPO
-    val discord: String get() = Support.DISCORD
 
     fun intent(url: String): Intent = Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
 
@@ -72,8 +69,8 @@ internal object CommunityLinks {
 }
 
 /**
- * The last step: an invitation to star OpenTune on GitHub and to join its Discord.
- * Each only opens the link; nothing is done on anyone's account, and both are optional.
+ * The last step: an invitation to star Outro on GitHub.
+ * It only opens the link; nothing is done on anyone's account, and it is optional.
  */
 @Composable
 internal fun CommunityStep(reduceMotion: Boolean) {
@@ -93,16 +90,6 @@ internal fun CommunityStep(reduceMotion: Boolean) {
                     title = "Star Outro on GitHub",
                     line = "A star helps more listeners find the app. It opens GitHub, where you can star it if you like.",
                     url = { CommunityLinks.github },
-                    reduceMotion = reduceMotion,
-                    context = context,
-                )
-                CommunityCard(
-                    logo = discordLogo,
-                    accent = DISCORD_BLURPLE,
-                    onAccent = Color.White,
-                    title = "Join the Discord",
-                    line = "Talk to other listeners, report bugs and hear about new features first.",
-                    url = { CommunityLinks.discord },
                     reduceMotion = reduceMotion,
                     context = context,
                 )

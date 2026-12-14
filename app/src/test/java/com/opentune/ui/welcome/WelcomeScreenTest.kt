@@ -190,10 +190,6 @@ class WelcomeScreenTest {
         assertEquals(Support.REPO, github.dataString)
         assertTrue(github.hasCategory(Intent.CATEGORY_BROWSABLE))
 
-        tap("Join the Discord")
-        val discord = shadow.nextStartedActivity
-        assertEquals(Intent.ACTION_VIEW, discord.action)
-        assertEquals(Support.DISCORD, discord.dataString)
         // Opening a link is all it does: the welcome stays until it's done.
         assertEquals(0, done)
         showing("Made together")

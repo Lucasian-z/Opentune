@@ -37,7 +37,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /**
- * The hub: three tabs (Home, Library, Radio) of things to play, the song playing with the
+ * The hub: two tabs (Home, Library) of things to play, the song playing with the
  * heart, play and next, and the tab bar. A tab is a tap away and remembered. A row plays at once,
  * straight from the widget: the player service is started with the songs, and no screen of the
  * app opens. Only the open button in the corner opens the app.

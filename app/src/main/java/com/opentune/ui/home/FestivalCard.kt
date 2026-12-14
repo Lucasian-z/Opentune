@@ -69,7 +69,7 @@ internal fun rememberFestivalPrompt(): FestivalPrompt {
     LaunchedEffect(Unit) {
         val lookup = async {
             runCatching {
-                // Location allowed since (in the phone's settings, or for Radio): the country is read without asking.
+                // Location allowed since (in the phone's settings): the country is read without asking.
                 if (Festivals.country(context) == null && ApproxLocation.granted(context)) {
                     prompt.asking = false
                     Festivals.answered(context, true)

@@ -323,7 +323,7 @@ private fun MenuLine(entry: MenuEntry, onPick: (MenuEntry) -> Unit) {
 
 /**
  * A song's long-press menu: like, dislike and add to a playlist on top; then
- * download, radio, play next, queue, its album and artist, share, and the
+ * download, play next, queue, its album and artist, share, and the
  * full menu for everything else.
  */
 @Composable
