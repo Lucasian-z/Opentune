@@ -162,7 +162,7 @@ internal val SETTINGS_CATEGORIES = listOf(
         "about", "About", "Source code, community, help and privacy", AppIcons.Info,
         listOf(
             "Developers" to listOf("justshivv", "aerluc"),
-            "Community" to listOf("Outro community", "Contributors", "Source code", "Star on GitHub", "Support Outro"),
+            "Community" to listOf("Contributors", "Source code", "Star on GitHub", "Support Outro"),
             "Help" to listOf("Show the welcome again", "Export diagnostics"),
             "Privacy" to listOf("Count this phone in usage numbers"),
         ),
