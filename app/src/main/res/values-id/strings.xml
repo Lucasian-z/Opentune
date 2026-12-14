@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Pemutar saku</string>
     <string name="widget_pocket_description">Pemutar kecil dengan layar dan tombol bundar</string>
     <string name="widget_hub_label">Pusat musik</string>
+    <string name="widget_hub_description">Baru diputar dan koleksi, dengan lagu yang diputar</string>
     <string name="widget_hub_home">Beranda</string>
     <string name="widget_hub_library">Koleksi</string>
     <string name="widget_hub_recent">Baru diputar</string>

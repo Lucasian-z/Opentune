@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">પોકેટ પ્લેયર</string>
     <string name="widget_pocket_description">સ્ક્રીન અને ગોળ કંટ્રોલ પેડવાળું નાનું પ્લેયર</string>
     <string name="widget_hub_label">મ્યુઝિક હબ</string>
+    <string name="widget_hub_description">તાજેતરમાં વગાડેલાં અને લાઇબ્રેરી, ચાલુ ગીત સાથે</string>
     <string name="widget_hub_home">હોમ</string>
     <string name="widget_hub_library">લાઇબ્રેરી</string>
     <string name="widget_hub_recent">તાજેતરમાં વગાડેલાં</string>

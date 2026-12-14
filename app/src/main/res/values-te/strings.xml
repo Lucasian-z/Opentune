@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">పాకెట్ ప్లేయర్</string>
     <string name="widget_pocket_description">స్క్రీన్ మరియు గుండ్రని కంట్రోల్ ప్యాడ్ ఉన్న చిన్న ప్లేయర్</string>
     <string name="widget_hub_label">మ్యూజిక్ హబ్</string>
+    <string name="widget_hub_description">ఇటీవల ప్లే చేసినవి మరియు లైబ్రరీ, ప్లే అవుతున్న పాటతో</string>
     <string name="widget_hub_home">హోమ్</string>
     <string name="widget_hub_library">లైబ్రరీ</string>
     <string name="widget_hub_recent">ఇటీవల ప్లే చేసినవి</string>

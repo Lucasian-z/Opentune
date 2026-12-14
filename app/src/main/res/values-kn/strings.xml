@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">ಪಾಕೆಟ್ ಪ್ಲೇಯರ್</string>
     <string name="widget_pocket_description">ಪರದೆ ಮತ್ತು ದುಂಡಗಿನ ನಿಯಂತ್ರಣ ಪ್ಯಾಡ್ ಇರುವ ಚಿಕ್ಕ ಪ್ಲೇಯರ್</string>
     <string name="widget_hub_label">ಸಂಗೀತ ಹಬ್</string>
+    <string name="widget_hub_description">ಇತ್ತೀಚೆಗೆ ಪ್ಲೇ ಮಾಡಿದವು ಮತ್ತು ಲೈಬ್ರರಿ, ಪ್ಲೇ ಆಗುತ್ತಿರುವ ಹಾಡಿನೊಂದಿಗೆ</string>
     <string name="widget_hub_home">ಮುಖಪುಟ</string>
     <string name="widget_hub_library">ಲೈಬ್ರರಿ</string>
     <string name="widget_hub_recent">ಇತ್ತೀಚೆಗೆ ಪ್ಲೇ ಮಾಡಿದವು</string>

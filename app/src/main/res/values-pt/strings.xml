@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Player de bolso</string>
     <string name="widget_pocket_description">Um pequeno player com tela e um botão redondo</string>
     <string name="widget_hub_label">Central de música</string>
+    <string name="widget_hub_description">Tocadas recentemente e sua biblioteca, com a música tocando</string>
     <string name="widget_hub_home">Início</string>
     <string name="widget_hub_library">Biblioteca</string>
     <string name="widget_hub_recent">Tocadas recentemente</string>

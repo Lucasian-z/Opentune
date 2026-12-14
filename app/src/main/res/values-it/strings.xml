@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Lettore tascabile</string>
     <string name="widget_pocket_description">Un piccolo lettore con uno schermo e un tasto rotondo</string>
     <string name="widget_hub_label">Hub musicale</string>
+    <string name="widget_hub_description">Ascoltati di recente e la tua libreria, con il brano in riproduzione</string>
     <string name="widget_hub_home">Home</string>
     <string name="widget_hub_library">Libreria</string>
     <string name="widget_hub_recent">Ascoltati di recente</string>

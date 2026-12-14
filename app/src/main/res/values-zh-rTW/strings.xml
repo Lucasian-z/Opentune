@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">口袋播放器</string>
     <string name="widget_pocket_description">附螢幕與圓形控制盤的小播放器</string>
     <string name="widget_hub_label">音樂中心</string>
+    <string name="widget_hub_description">最近播放和音樂庫，以及正在播放的歌曲</string>
     <string name="widget_hub_home">首頁</string>
     <string name="widget_hub_library">音樂庫</string>
     <string name="widget_hub_recent">最近播放</string>

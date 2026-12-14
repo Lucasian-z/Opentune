@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Πλέιερ τσέπης</string>
     <string name="widget_pocket_description">Ένα μικρό πλέιερ με οθόνη και στρογγυλό χειριστήριο</string>
     <string name="widget_hub_label">Μουσικό κέντρο</string>
+    <string name="widget_hub_description">Πρόσφατα και η βιβλιοθήκη σου, με το τραγούδι που παίζει</string>
     <string name="widget_hub_home">Αρχική</string>
     <string name="widget_hub_library">Βιβλιοθήκη</string>
     <string name="widget_hub_recent">Παίχτηκαν πρόσφατα</string>

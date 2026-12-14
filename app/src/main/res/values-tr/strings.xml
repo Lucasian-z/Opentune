@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Cep çalar</string>
     <string name="widget_pocket_description">Ekranlı ve yuvarlak kontrol tuşlu küçük bir çalar</string>
     <string name="widget_hub_label">Müzik merkezi</string>
+    <string name="widget_hub_description">Son çalınanlar ve kitaplığın, çalan şarkıyla</string>
     <string name="widget_hub_home">Ana sayfa</string>
     <string name="widget_hub_library">Kitaplık</string>
     <string name="widget_hub_recent">Son çalınanlar</string>

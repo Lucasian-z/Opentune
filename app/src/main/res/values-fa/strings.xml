@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">پخش‌کننده جیبی</string>
     <string name="widget_pocket_description">پخش‌کننده‌ای کوچک با نمایشگر و کلید گرد</string>
     <string name="widget_hub_label">مرکز موسیقی</string>
+    <string name="widget_hub_description">اخیراً پخش‌شده و کتابخانه، با آهنگ در حال پخش</string>
     <string name="widget_hub_home">خانه</string>
     <string name="widget_hub_library">کتابخانه</string>
     <string name="widget_hub_recent">اخیراً پخش‌شده</string>

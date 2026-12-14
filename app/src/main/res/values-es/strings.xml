@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Reproductor de bolsillo</string>
     <string name="widget_pocket_description">Un pequeño reproductor con pantalla y un mando redondo</string>
     <string name="widget_hub_label">Centro de música</string>
+    <string name="widget_hub_description">Escuchado recientemente y tu biblioteca, con la canción que suena</string>
     <string name="widget_hub_home">Inicio</string>
     <string name="widget_hub_library">Biblioteca</string>
     <string name="widget_hub_recent">Escuchado recientemente</string>

@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">เครื่องเล่นพกพา</string>
     <string name="widget_pocket_description">เครื่องเล่นเล็กๆ ที่มีจอและแป้นกลม</string>
     <string name="widget_hub_label">ศูนย์รวมเพลง</string>
+    <string name="widget_hub_description">เล่นล่าสุดและคลังเพลง พร้อมเพลงที่กำลังเล่น</string>
     <string name="widget_hub_home">หน้าแรก</string>
     <string name="widget_hub_library">คลังเพลง</string>
     <string name="widget_hub_recent">เล่นล่าสุด</string>

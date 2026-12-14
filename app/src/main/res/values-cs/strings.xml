@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Kapesní přehrávač</string>
     <string name="widget_pocket_description">Malý přehrávač s displejem a kulatým ovladačem</string>
     <string name="widget_hub_label">Hudební centrum</string>
+    <string name="widget_hub_description">Nedávno přehrávané a knihovna, s hrající skladbou</string>
     <string name="widget_hub_home">Domů</string>
     <string name="widget_hub_library">Knihovna</string>
     <string name="widget_hub_recent">Nedávno přehrávané</string>

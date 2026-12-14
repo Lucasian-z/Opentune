@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The hub: Home, Library and Radio in tabs, with the song playing above the tab bar. -->
+<!-- The hub: Home and Library in tabs, with the song playing above the tab bar. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/widget_backdrop" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"
         android:importantForAccessibility="no" android:src="@drawable/widget_hub_default" />

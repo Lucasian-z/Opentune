@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Fickspelare</string>
     <string name="widget_pocket_description">En liten spelare med skärm och en rund kontrollplatta</string>
     <string name="widget_hub_label">Musikhubb</string>
+    <string name="widget_hub_description">Nyligen spelat och ditt bibliotek, med låten som spelas</string>
     <string name="widget_hub_home">Hem</string>
     <string name="widget_hub_library">Bibliotek</string>
     <string name="widget_hub_recent">Nyligen spelat</string>

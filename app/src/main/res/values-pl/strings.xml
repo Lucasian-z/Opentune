@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Odtwarzacz kieszonkowy</string>
     <string name="widget_pocket_description">Mały odtwarzacz z ekranem i okrągłym panelem</string>
     <string name="widget_hub_label">Centrum muzyki</string>
+    <string name="widget_hub_description">Ostatnio odtwarzane i biblioteka, z bieżącym utworem</string>
     <string name="widget_hub_home">Główna</string>
     <string name="widget_hub_library">Biblioteka</string>
     <string name="widget_hub_recent">Ostatnio odtwarzane</string>

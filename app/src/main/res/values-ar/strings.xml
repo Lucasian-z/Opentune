@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">مشغل الجيب</string>
     <string name="widget_pocket_description">مشغل صغير بشاشة ولوحة تحكم دائرية</string>
     <string name="widget_hub_label">مركز الموسيقى</string>
+    <string name="widget_hub_description">ما شُغّل مؤخرًا ومكتبتك، مع الأغنية الحالية</string>
     <string name="widget_hub_home">الرئيسية</string>
     <string name="widget_hub_library">المكتبة</string>
     <string name="widget_hub_recent">شُغّل مؤخرًا</string>

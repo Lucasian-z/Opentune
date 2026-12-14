@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">பாக்கெட் பிளேயர்</string>
     <string name="widget_pocket_description">திரையும் வட்டக் கட்டுப்பாட்டுப் பேடும் கொண்ட சிறிய பிளேயர்</string>
     <string name="widget_hub_label">இசை மையம்</string>
+    <string name="widget_hub_description">சமீபத்தில் இயக்கியவை, நூலகம், இயங்கும் பாடலுடன்</string>
     <string name="widget_hub_home">முகப்பு</string>
     <string name="widget_hub_library">நூலகம்</string>
     <string name="widget_hub_recent">சமீபத்தில் இயக்கியவை</string>

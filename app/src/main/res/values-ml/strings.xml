@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">പോക്കറ്റ് പ്ലെയർ</string>
     <string name="widget_pocket_description">സ്ക്രീനും വട്ടത്തിലുള്ള കൺട്രോൾ പാഡുമുള്ള ചെറിയ പ്ലെയർ</string>
     <string name="widget_hub_label">മ്യൂസിക് ഹബ്</string>
+    <string name="widget_hub_description">അടുത്തിടെ പ്ലേ ചെയ്തവ, ലൈബ്രറി, പ്ലേ ചെയ്യുന്ന പാട്ട് സഹിതം</string>
     <string name="widget_hub_home">ഹോം</string>
     <string name="widget_hub_library">ലൈബ്രറി</string>
     <string name="widget_hub_recent">അടുത്തിടെ പ്ലേ ചെയ്തവ</string>

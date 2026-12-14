@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Zseblejátszó</string>
     <string name="widget_pocket_description">Kis lejátszó kijelzővel és kerek vezérlővel</string>
     <string name="widget_hub_label">Zenei központ</string>
+    <string name="widget_hub_description">Nemrég játszott és könyvtár, a szóló dallal</string>
     <string name="widget_hub_home">Kezdőlap</string>
     <string name="widget_hub_library">Könyvtár</string>
     <string name="widget_hub_recent">Nemrég játszott</string>

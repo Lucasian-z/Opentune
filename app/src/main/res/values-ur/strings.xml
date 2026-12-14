@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">جیبی پلیئر</string>
     <string name="widget_pocket_description">اسکرین اور گول کنٹرول پیڈ والا چھوٹا پلیئر</string>
     <string name="widget_hub_label">میوزک ہب</string>
+    <string name="widget_hub_description">حال ہی میں چلائے گئے اور لائبریری، چلتے گانے کے ساتھ</string>
     <string name="widget_hub_home">ہوم</string>
     <string name="widget_hub_library">لائبریری</string>
     <string name="widget_hub_recent">حال ہی میں چلائے گئے</string>

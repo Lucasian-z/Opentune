@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">पॉकेट प्लेयर</string>
     <string name="widget_pocket_description">स्क्रीन और गोल कंट्रोल पैड वाला छोटा प्लेयर</string>
     <string name="widget_hub_label">म्यूज़िक हब</string>
+    <string name="widget_hub_description">हाल में चलाए गए और लाइब्रेरी, चल रहे गाने के साथ</string>
     <string name="widget_hub_home">होम</string>
     <string name="widget_hub_library">लाइब्रेरी</string>
     <string name="widget_hub_recent">हाल में चलाए गए</string>

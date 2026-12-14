@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Máy nghe nhạc bỏ túi</string>
     <string name="widget_pocket_description">Máy nghe nhạc nhỏ có màn hình và bàn phím tròn</string>
     <string name="widget_hub_label">Trung tâm nhạc</string>
+    <string name="widget_hub_description">Đã phát gần đây và thư viện, kèm bài đang phát</string>
     <string name="widget_hub_home">Trang chủ</string>
     <string name="widget_hub_library">Thư viện</string>
     <string name="widget_hub_recent">Đã phát gần đây</string>

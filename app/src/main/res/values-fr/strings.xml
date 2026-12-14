@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Baladeur</string>
     <string name="widget_pocket_description">Un petit lecteur avec un écran et un pavé rond</string>
     <string name="widget_hub_label">Hub musical</string>
+    <string name="widget_hub_description">Écoutés récemment et votre bibliothèque, avec le morceau en cours</string>
     <string name="widget_hub_home">Accueil</string>
     <string name="widget_hub_library">Bibliothèque</string>
     <string name="widget_hub_recent">Écoutés récemment</string>

@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Pemain poket</string>
     <string name="widget_pocket_description">Pemain kecil dengan skrin dan pad kawalan bulat</string>
     <string name="widget_hub_label">Hab muzik</string>
+    <string name="widget_hub_description">Dimainkan baru-baru ini dan pustaka, dengan lagu yang dimainkan</string>
     <string name="widget_hub_home">Utama</string>
     <string name="widget_hub_library">Pustaka</string>
     <string name="widget_hub_recent">Dimainkan baru-baru ini</string>

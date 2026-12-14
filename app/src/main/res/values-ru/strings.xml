@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Карманный плеер</string>
     <string name="widget_pocket_description">Маленький плеер с экраном и круглой панелью кнопок</string>
     <string name="widget_hub_label">Музыкальный центр</string>
+    <string name="widget_hub_description">Недавно прослушанное и библиотека, с текущей песней</string>
     <string name="widget_hub_home">Главная</string>
     <string name="widget_hub_library">Библиотека</string>
     <string name="widget_hub_recent">Недавно прослушанное</string>

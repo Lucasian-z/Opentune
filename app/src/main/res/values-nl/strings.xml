@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Zakspeler</string>
     <string name="widget_pocket_description">Een kleine speler met een scherm en een rond bedieningspaneel</string>
     <string name="widget_hub_label">Muziekhub</string>
+    <string name="widget_hub_description">Onlangs afgespeeld en je bibliotheek, met het nummer dat speelt</string>
     <string name="widget_hub_home">Home</string>
     <string name="widget_hub_library">Bibliotheek</string>
     <string name="widget_hub_recent">Onlangs afgespeeld</string>

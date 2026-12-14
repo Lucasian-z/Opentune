@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">ਪਾਕੇਟ ਪਲੇਅਰ</string>
     <string name="widget_pocket_description">ਸਕ੍ਰੀਨ ਅਤੇ ਗੋਲ ਕੰਟਰੋਲ ਪੈਡ ਵਾਲਾ ਛੋਟਾ ਪਲੇਅਰ</string>
     <string name="widget_hub_label">ਮਿਊਜ਼ਿਕ ਹੱਬ</string>
+    <string name="widget_hub_description">ਹਾਲ ਹੀ ਵਿੱਚ ਚਲਾਏ ਅਤੇ ਲਾਇਬ੍ਰੇਰੀ, ਚੱਲ ਰਹੇ ਗੀਤ ਨਾਲ</string>
     <string name="widget_hub_home">ਹੋਮ</string>
     <string name="widget_hub_library">ਲਾਇਬ੍ਰੇਰੀ</string>
     <string name="widget_hub_recent">ਹਾਲ ਹੀ ਵਿੱਚ ਚਲਾਏ</string>

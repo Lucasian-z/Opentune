@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Player de buzunar</string>
     <string name="widget_pocket_description">Un player mic cu ecran și un buton rotund</string>
     <string name="widget_hub_label">Centru muzical</string>
+    <string name="widget_hub_description">Ascultate recent și biblioteca ta, cu melodia care rulează</string>
     <string name="widget_hub_home">Acasă</string>
     <string name="widget_hub_library">Bibliotecă</string>
     <string name="widget_hub_recent">Ascultate recent</string>

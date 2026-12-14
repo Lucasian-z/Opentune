@@ -27,6 +27,7 @@
     <string name="widget_pocket_label">Taschenplayer</string>
     <string name="widget_pocket_description">Ein kleiner Player mit Bildschirm und runder Steuertaste</string>
     <string name="widget_hub_label">Musik-Hub</string>
+    <string name="widget_hub_description">Zuletzt gehört und deine Bibliothek, mit dem laufenden Song</string>
     <string name="widget_hub_home">Start</string>
     <string name="widget_hub_library">Bibliothek</string>
     <string name="widget_hub_recent">Zuletzt gehört</string>
