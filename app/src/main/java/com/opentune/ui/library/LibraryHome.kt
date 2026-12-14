@@ -75,10 +75,13 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.drawscope.clipRect
+import kotlin.math.roundToInt
 import kotlinx.coroutines.isActive
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -355,7 +358,7 @@ fun LibraryScreen(contentPadding: PaddingValues, actions: SongActions, nav: Libr
     val artistsListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val smartListState = androidx.compose.foundation.lazy.rememberLazyListState()
     // The faces live in a pager: a swipe turns between them, and the pills animate to them.
-    val switchState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val switchState = androidx.compose.foundation.rememberScrollState()
     val pagerState = androidx.compose.foundation.pager.rememberPagerState(initialPage = tab) { 5 }
     LaunchedEffect(pagerState) { androidx.compose.runtime.snapshotFlow { pagerState.currentPage }.collect { tab = it } }
     val still = libraryUi.reduceAnimation
@@ -936,24 +939,29 @@ internal const val LIBRARY_FACES_TAG = "library-faces"
 
 /** The pills where Library's title was: the page itself, its playlists, and Spotify's own face. */
 @Composable
-private fun LibrarySwitch(tab: Int, rowState: androidx.compose.foundation.lazy.LazyListState, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    // The selected pill is always kept in sight: the row scrolls it into view on its own.
-    LaunchedEffect(tab) { rowState.animateScrollToItem(tab) }
-    androidx.compose.foundation.lazy.LazyRow(
-        state = rowState,
-        modifier = modifier.fillMaxHeight().clip(androidx.compose.foundation.shape.RoundedCornerShape(50)),
+private fun LibrarySwitch(tab: Int, rowState: androidx.compose.foundation.ScrollState, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    // All five pills are laid out at once, so the one the row lights is always there to be seen and
+    // reached. A lazy row leaves the pills it can't fit uncomposed, and the capsule is narrower on
+    // the faces that have more buttons beside it, which could leave nothing lit on the row at all.
+    // The lit pill is slid to the row's start whenever the face changes.
+    val starts = remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
+    LaunchedEffect(tab, starts.size, rowState.maxValue) {
+        val x = starts[tab] ?: return@LaunchedEffect
+        rowState.animateScrollTo(x.coerceIn(0, rowState.maxValue))
+    }
+    Row(
+        modifier.fillMaxHeight().horizontalScroll(rowState).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        item { SwitchPill(com.opentune.ui.theme.tr("Library"), selected = tab == 0, glyph = { tint -> Icon(ImageVector.vectorResource(AppIcons.LibraryMusic), null, Modifier.size(20.dp), tint = tint) }) { onSelect(0) } }
-        item { SwitchPill("Playlists", selected = tab == 1, glyph = { tint -> Icon(ImageVector.vectorResource(AppIcons.PlaylistPlay), null, Modifier.size(20.dp), tint = tint) }) { onSelect(1) } }
-        item { SwitchPill("Artists", selected = tab == 2, glyph = { tint -> Icon(ImageVector.vectorResource(AppIcons.Person), null, Modifier.size(20.dp), tint = tint) }) { onSelect(2) } }
-        item { SwitchPill("Smart playlists", selected = tab == 3, glyph = { tint -> Icon(ImageVector.vectorResource(AppIcons.AutoAwesome), null, Modifier.size(20.dp), tint = tint) }) { onSelect(3) } }
-        item {
-            SwitchPill("Spotify", selected = tab == 4, glyph = {
-                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.opentune.R.drawable.ic_spotify), null, Modifier.size(20.dp))
-            }) { onSelect(4) }
-        }
+        val here = { index: Int -> Modifier.onGloballyPositioned { starts[index] = it.positionInParent().x.roundToInt() } }
+        SwitchPill(com.opentune.ui.theme.tr("Library"), selected = tab == 0, modifier = here(0), glyph = { tint -> Icon(ImageVector.vectorResource(AppIcons.LibraryMusic), null, Modifier.size(20.dp), tint = tint) }) { onSelect(0) }
+        SwitchPill("Playlists", selected = tab == 1, modifier = here(1), glyph = { tint -> Icon(ImageVector.vectorResource(AppIcons.PlaylistPlay), null, Modifier.size(20.dp), tint = tint) }) { onSelect(1) }
+        SwitchPill("Artists", selected = tab == 2, modifier = here(2), glyph = { tint -> Icon(ImageVector.vectorResource(AppIcons.Person), null, Modifier.size(20.dp), tint = tint) }) { onSelect(2) }
+        SwitchPill("Smart playlists", selected = tab == 3, modifier = here(3), glyph = { tint -> Icon(ImageVector.vectorResource(AppIcons.AutoAwesome), null, Modifier.size(20.dp), tint = tint) }) { onSelect(3) }
+        SwitchPill("Spotify", selected = tab == 4, modifier = here(4), glyph = {
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.opentune.R.drawable.ic_spotify), null, Modifier.size(20.dp))
+        }) { onSelect(4) }
     }
 }
 

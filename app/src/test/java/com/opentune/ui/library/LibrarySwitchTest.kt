@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -46,6 +47,7 @@ import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -137,8 +139,17 @@ abstract class LibraryFacesStage {
         return node.config[SemanticsProperties.HorizontalScrollAxisRange].value() / node.size.width
     }
 
-    protected fun selectedFace(): String =
-        compose.onAllNodes(isSelectable() and isSelected()).fetchSemanticsNodes().single().config[SemanticsProperties.Text].joinToString()
+    protected fun selectedFace(): String {
+        val lit = compose.onAllNodes(isSelectable() and isSelected()).fetchSemanticsNodes()
+        if (lit.size != 1) {
+            val seen = compose.onAllNodes(isSelectable()).fetchSemanticsNodes().joinToString { n ->
+                val text = n.config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty()
+                "$text=${n.config.getOrNull(SemanticsProperties.Selected)}"
+            }
+            fail("the switch's lit pill (selectable: $seen, on face ${position()})")
+        }
+        return lit.single().config[SemanticsProperties.Text].joinToString()
+    }
 
     protected fun pill(label: String): Offset =
         compose.onAllNodes(hasText(label) and isSelectable()).fetchSemanticsNodes().first().boundsInRoot.center
@@ -175,7 +186,19 @@ abstract class LibraryFacesStage {
     /** A spot on the Library face with nothing that scrolls sideways under it. */
     protected fun plainY(): Float = compose.onAllNodes(hasText("Show all")).fetchSemanticsNodes().first().boundsInRoot.center.y
 
+    /**
+     * After a turn, the switch slides the lit pill into sight: until it has, the pill it lights is
+     * off the row and not composed at all. Lets that slide finish, then the pill is read.
+     */
+    protected fun settleSwitch(most: Int = 120) {
+        repeat(most) {
+            if (compose.onAllNodes(isSelectable() and isSelected()).fetchSemanticsNodes().isNotEmpty()) return
+            frames(1)
+        }
+    }
+
     protected fun assertOnAFace(what: String) {
+        settleSwitch()
         val p = position()
         val face = p.roundToInt()
         assertEquals("$what: the faces stopped between two ($p)", face.toFloat(), p, 0.001f)
