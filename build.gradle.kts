@@ -30,3 +30,19 @@ plugins {
     id("org.jetbrains.kotlin.multiplatform") version "2.4.10" apply false
     id("org.jetbrains.compose") version "1.12.2" apply false
 }
+
+/*
+ * Robolectric downloads the Android runtime it runs a test class against the first time that class
+ * starts, so one slow or refused download fails the whole class. CI fetches those runtimes ahead of
+ * the tests with retries and points ROBOLECTRIC_DEPENDENCY_DIR at them (see .github/workflows/ci.yml);
+ * the tests then read them from there and never touch the network. Unset locally, where downloading
+ * as the tests need it is fine.
+ */
+providers.environmentVariable("ROBOLECTRIC_DEPENDENCY_DIR").orNull?.let { dir ->
+    subprojects {
+        tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+            systemProperty("robolectric.offline", "true")
+            systemProperty("robolectric.dependency.dir", dir)
+        }
+    }
+}
