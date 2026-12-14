@@ -41,8 +41,9 @@ jobs:
           dir="$RUNNER_TEMP/robolectric"
           mkdir -p "$dir"
           base=https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented
-          # API 35, which almost every test asks for, and API 30, which a handful do.
-          for version in 15-robolectric-13954326-i7 11-robolectric-6757853-i7; do
+          # API 35, which almost every test asks for; API 30, which a handful do; and API 26, the
+          # library module's own floor.
+          for version in 15-robolectric-13954326-i7 11-robolectric-6757853-i7 8.0.0_r4-robolectric-r1-i7; do
             jar="android-all-instrumented-$version.jar"
             [ -s "$dir/$jar" ] && continue
             ok=
@@ -206,8 +207,9 @@ jobs:
           dir="$RUNNER_TEMP/robolectric"
           mkdir -p "$dir"
           base=https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented
-          # API 35, which almost every test asks for, and API 30, which a handful do.
-          for version in 15-robolectric-13954326-i7 11-robolectric-6757853-i7; do
+          # API 35, which almost every test asks for; API 30, which a handful do; and API 26, the
+          # library module's own floor.
+          for version in 15-robolectric-13954326-i7 11-robolectric-6757853-i7 8.0.0_r4-robolectric-r1-i7; do
             jar="android-all-instrumented-$version.jar"
             [ -s "$dir/$jar" ] && continue
             ok=
