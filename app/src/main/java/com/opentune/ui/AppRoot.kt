@@ -187,14 +187,11 @@ fun AppRoot(vm: PlayerViewModel) {
         }
     }
 
-    // A newer release on GitHub, offered with an Update button. Checked each
-    // time the app comes to the front and periodically while it stays there (the
-    // check itself goes online at most every few hours), since a music app
-    // is rarely started afresh.
+    // Updates are checked only from Settings, on request: nothing is fetched
+    // or offered here at start, so a fork build is never pushed to upstream.
     val appContext = androidx.compose.ui.platform.LocalContext.current
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val leaveFocusGuard = com.opentune.ui.components.rememberLeaveFocusGuard()
-    var update by remember { mutableStateOf<com.opentune.data.UpdateCheck.Release?>(null) }
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             com.opentune.data.Usage.active()
@@ -203,9 +200,6 @@ fun AppRoot(vm: PlayerViewModel) {
             // never compete with the first frames and the entry motion.
             kotlinx.coroutines.delay(3_000)
             while (true) {
-                if (com.opentune.data.settings.AppSettings.ui.value.checkForUpdates && update == null) {
-                    update = com.opentune.data.UpdateCheck.checkIfDue(appContext)
-                }
                 com.opentune.data.config.RemoteConfig.refresh()
                 com.opentune.data.addons.AddonRefresh.refresh()
                 kotlinx.coroutines.delay(5 * 60 * 1000L)
@@ -215,18 +209,11 @@ fun AppRoot(vm: PlayerViewModel) {
     // After an update, once: what's changed.
     var whatsNew by remember { mutableStateOf<List<Pair<String, List<com.opentune.ui.components.WhatsNew.Note>>>>(emptyList()) }
     LaunchedEffect(Unit) { whatsNew = com.opentune.ui.components.WhatsNew.due(appContext, com.opentune.BuildConfig.VERSION_NAME) }
-    if (whatsNew.isNotEmpty() && update == null) {
+    if (whatsNew.isNotEmpty()) {
         com.opentune.ui.components.WhatsNewSheet(whatsNew, com.opentune.BuildConfig.VERSION_NAME, onDismiss = { whatsNew = emptyList() })
     }
     // No invitation cards over the library: Home is for the music.
-    if (update == null) com.opentune.ui.connect.AccountSyncAsk()
-    update?.let { r ->
-        com.opentune.ui.settings.UpdateDialog(
-            r,
-            onDismiss = { update = null },
-            onNotNow = { shown -> com.opentune.data.UpdateCheck.skip(appContext, shown.version); update = null },
-        )
-    }
+    com.opentune.ui.connect.AccountSyncAsk()
     // An AerTune add link (opentune://add-source?url=...): the install sheet floats over
     // whatever page is showing — in the app, wherever the listener is.
     var addSourceLink by remember { mutableStateOf<String?>(null) }

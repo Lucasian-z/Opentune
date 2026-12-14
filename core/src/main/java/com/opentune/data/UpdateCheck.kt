@@ -1,24 +1,11 @@
 package com.opentune.data
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.os.Build
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
-import androidx.work.Constraints
-import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.WorkerParameters
 import com.opentune.core.BuildConfig
 import com.opentune.data.DebugLog as Log
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,27 +21,27 @@ import kotlinx.serialization.json.longOrNull
 import okhttp3.Request
 
 /**
- * Whether a newer OpenTune is published on GitHub Releases, and which of its
- * APKs fits this phone.
+ * Whether a newer build of this fork is published on its own GitHub Releases,
+ * and which of its APKs fits this phone.
  *
- * GitHub's API allows 60 requests an hour from one address, and on mobile
- * data many phones share one, so it often says no. Then the latest release
- * is read from where github.com/…/releases/latest redirects to, which has no
- * such limit, and the APK's address is built from the release's file names.
+ * The check runs only when the user asks for it (Settings › Check for updates).
+ * Nothing goes online at start or in the background, so this build is never
+ * pushed toward the upstream OpenTune releases, whose version numbers say
+ * nothing about this one. With no releases published on the fork yet, the
+ * answer is that this build is the latest.
+ *
+ * GitHub's API allows 60 requests an hour from one address; when it says no,
+ * the latest release is read from where github.com/…/releases/latest redirects
+ * to, which has no such limit, and the APK's address is built from the
+ * release's file names.
  */
 object UpdateCheck {
-    private const val LATEST = "https://api.github.com/repos/justshivv/Opentune/releases/latest"
-    private const val LATEST_PAGE = "https://github.com/justshivv/Opentune/releases/latest"
-    private const val DOWNLOADS = "https://github.com/justshivv/Opentune/releases/download"
-    const val RELEASES_PAGE = "https://github.com/justshivv/Opentune/releases"
-    /** How often the automatic check goes online, at most. */
-    private const val AUTO_EVERY_MS = 6L * 60 * 60 * 1000
-    /**
-     * How often it goes online while a found release is waiting: on a day
-     * with several releases, the one offered should be the newest, not the
-     * first one this phone happened to see.
-     */
-    private const val RECHECK_FOUND_MS = 20L * 60 * 1000
+    /** This fork's releases are the only update source; upstream's aren't this app's. */
+    private const val REPO = "Lucasian-z/Opentune"
+    private const val LATEST = "https://api.github.com/repos/$REPO/releases/latest"
+    private const val LATEST_PAGE = "https://github.com/$REPO/releases/latest"
+    private const val DOWNLOADS = "https://github.com/$REPO/releases/download"
+    const val RELEASES_PAGE = "https://github.com/$REPO/releases"
     /** The processors releases carry their own APK for; anything else gets the universal one. */
     private val BUILT_FOR = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
     private val TAG_IN_URL = Regex("""/releases/tag/v?([0-9][0-9A-Za-z.\-]*)$""")
@@ -75,7 +62,6 @@ object UpdateCheck {
     sealed interface Result {
         data class Newer(val release: Release) : Result
         data object UpToDate : Result
-        data object NoReleases : Result
         data class Failed(val reason: String) : Result
     }
 
@@ -85,10 +71,11 @@ object UpdateCheck {
             Http.client.newCall(
                 Request.Builder().url(LATEST).header("Accept", "application/vnd.github+json").build(),
             ).execute().use { r ->
-                if (r.code == 404) return@use Result.NoReleases
+                // No releases on the fork yet: there is nothing newer to offer.
+                if (r.code == 404) return@use Result.UpToDate
                 if (!r.isSuccessful) return@use Result.Failed("GitHub answered ${r.code}")
                 val release = parse(Json.parseToJsonElement(r.body?.string().orEmpty()).jsonObject, abis)
-                    ?: return@use Result.NoReleases
+                    ?: return@use Result.UpToDate
                 compare(release)
             }
         }.getOrElse { Result.Failed(it.message ?: "No connection") }
@@ -98,7 +85,7 @@ object UpdateCheck {
         runCatching {
             Http.client.newCall(Request.Builder().url(LATEST_PAGE).build()).execute().use { r ->
                 if (!r.isSuccessful) return@use Result.Failed("GitHub answered ${r.code}")
-                val release = fromPage(r.request.url.toString(), abis) ?: return@use Result.NoReleases
+                val release = fromPage(r.request.url.toString(), abis) ?: return@use Result.UpToDate
                 compare(release)
             }
         }.getOrElse { viaApi }
@@ -109,16 +96,20 @@ object UpdateCheck {
 
     private val _pending = MutableStateFlow<Release?>(null)
     /**
-     * A newer release than this one, known from the last check, including
-     * one the user said "not now" to. Shown as a dot until it's installed.
+     * A newer release than this one, known from the last manual check. Shown
+     * as a dot in Settings until it's installed.
      */
     val pending: StateFlow<Release?> = _pending.asStateFlow()
 
     /** Reads the pending release a past check remembered, at start. */
     fun init(context: Context) {
+        // Automatic checks are gone: cancel a worker an older build left scheduled.
+        runCatching { WorkManager.getInstance(context).cancelUniqueWork(WORK) }
+            .onFailure { Log.w(TAG, "Couldn't cancel the old update worker", it) }
         val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
-        val known = found(prefs)
-        if (known != null && !isNewer(known.version, BuildConfig.VERSION_NAME)) prefs.edit { remove(K_FOUND) }
+        // Earlier versions checked upstream; what they remembered isn't this fork's release.
+        val known = found(prefs)?.takeIf { it.page.startsWith("https://github.com/$REPO/") }
+        if (known == null) prefs.edit { remove(K_FOUND) }
         _pending.value = known?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }
         Updater.clearInstalled(context)
     }
@@ -134,14 +125,14 @@ object UpdateCheck {
         return if (isNewer(fresh.version, release.version)) fresh else release
     }
 
-    /** A check made from settings: remembered like the automatic one, so the dot agrees with it. */
+    /** A check made from settings: remembered so the dot agrees with it. */
     suspend fun checkNow(context: Context): Result {
         val result = check()
         val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
         if (result !is Result.Failed) prefs.edit { putLong("checkedAt", System.currentTimeMillis()) }
         when (result) {
             is Result.Newer -> remember(prefs, result.release)
-            Result.UpToDate, Result.NoReleases -> forget(prefs)
+            Result.UpToDate -> forget(prefs)
             is Result.Failed -> Unit
         }
         return result
@@ -165,37 +156,10 @@ object UpdateCheck {
         )
     }
 
-    /**
-     * The automatic check: online at most every few hours, otherwise the
-     * newer release a recent check found (in the app or in the background),
-     * so a release found while the app was closed is still offered when it
-     * opens. Null when there's nothing newer, or the user said "not now" to it.
-     */
-    suspend fun checkIfDue(context: Context): Release? {
-        val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        val every = if (found(prefs) != null) RECHECK_FOUND_MS else AUTO_EVERY_MS
-        if (now - prefs.getLong("checkedAt", 0) >= every) {
-            val result = check()
-            if (result !is Result.Failed) prefs.edit { putLong("checkedAt", now) }
-            when (result) {
-                is Result.Newer -> remember(prefs, result.release)
-                Result.UpToDate, Result.NoReleases -> forget(prefs)
-                is Result.Failed -> Log.w(TAG, "Update check failed: ${result.reason}")
-            }
-        }
-        val release = found(prefs)?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) } ?: return null
-        _pending.value = release
-        // A version the user said "not now" to isn't offered again until the next one.
-        if (prefs.getString("skipped", null) == release.version) return null
-        return release
-    }
-
-    fun skip(context: Context, version: String) =
-        context.getSharedPreferences("updates", Context.MODE_PRIVATE).edit { putString("skipped", version) }
-
     private const val TAG = "UpdateCheck"
     private const val K_FOUND = "found"
+    /** The worker older builds scheduled to check automatically; cancelled at start now. */
+    private const val WORK = "update-check"
 
     private fun remember(prefs: android.content.SharedPreferences, r: Release) {
         // Never step back: a slower path (the releases page) can lag behind the API.
@@ -226,64 +190,6 @@ object UpdateCheck {
 
     /** Joins a remembered release's fields; not a character release notes contain. */
     private const val SEP = "\u001F"
-
-    /** Background checks, twice a day while automatic checks are on. */
-    fun schedule(context: Context) {
-        val work = runCatching { WorkManager.getInstance(context) }.getOrNull() ?: return
-        if (!com.opentune.data.settings.AppSettings.ui.value.checkForUpdates) {
-            work.cancelUniqueWork(WORK)
-            return
-        }
-        val request = PeriodicWorkRequestBuilder<Worker>(12, TimeUnit.HOURS)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setInitialDelay(2, TimeUnit.HOURS)
-            .build()
-        work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
-    }
-
-    private const val WORK = "update-check"
-    private const val CHANNEL = "updates"
-
-    /** Checks in the background and, when there's a new version, says so in a notification. */
-    class Worker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-        override suspend fun doWork(): androidx.work.ListenableWorker.Result {
-            if (!com.opentune.data.settings.AppSettings.ui.value.checkForUpdates) return androidx.work.ListenableWorker.Result.success()
-            val prefs = applicationContext.getSharedPreferences("updates", Context.MODE_PRIVATE)
-            val before = prefs.getString("notified", null)
-            val release = checkIfDue(applicationContext) ?: return androidx.work.ListenableWorker.Result.success()
-            if (release.version != before) {
-                notify(applicationContext, release)
-                prefs.edit { putString("notified", release.version) }
-            }
-            return androidx.work.ListenableWorker.Result.success()
-        }
-    }
-
-    private fun notify(context: Context, release: Release) {
-        if (!com.opentune.data.releases.NewReleases.canNotify(context)) return
-        val nm = context.getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, com.opentune.i18n.Tr.t("App updates"), NotificationManager.IMPORTANCE_DEFAULT))
-        }
-        // Opening the app offers the update, from what this check remembered.
-        val open = PendingIntent.getActivity(
-            context, CHANNEL.hashCode(),
-            AppHooks.openApp(context),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(com.opentune.core.R.drawable.ic_stat_opentune)
-            .setContentTitle(com.opentune.i18n.Tr.f("Outro {0} is out", release.version))
-            .setContentText(com.opentune.i18n.Tr.f("Tap to update from {0}", BuildConfig.VERSION_NAME))
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        try {
-            NotificationManagerCompat.from(context).notify(CHANNEL.hashCode(), notification)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Not allowed to notify", e)
-        }
-    }
 
     /** A GitHub release object, with the APK picked for [abis] (most preferred first). */
     internal fun parse(obj: JsonObject, abis: List<String>): Release? {
