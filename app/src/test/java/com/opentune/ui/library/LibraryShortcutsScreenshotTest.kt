@@ -85,7 +85,6 @@ abstract class LibraryShortcutsScreenshotTest(private val size: String) {
 
     @After fun tearDown() {
         downloads(emptyList())
-        AppSettings.updateUi { it.copy(radioTab = true) }
     }
 
     /** Puts [list] in Downloads as if they had finished (test fixture only). */
@@ -130,15 +129,13 @@ abstract class LibraryShortcutsScreenshotTest(private val size: String) {
     @Test fun light() = shoot("light", dark = false)
 
     /**
-     * With the Radio tab off, Radio's tile joins the others; every shortcut's name and line
-     * shows whole at this size, and one download reads "1 song".
+     * Every shortcut's name and line shows whole at this size, and one download reads "1 song".
      */
-    @Test fun withRadioNothingCutShort() {
-        AppSettings.updateUi { it.copy(radioTab = false) }
-        shoot("with-radio")
+    @Test fun nothingCutShort() {
+        shoot("shortcuts")
         val texts = compose.onAllNodes(hasAnyAncestor(hasTestTag(LIBRARY_SHORTCUTS_TAG)), useUnmergedTree = true).fetchSemanticsNodes()
             .flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
-        assertTrue("shortcut texts: $texts", texts.containsAll(listOf("Liked Music", "Downloads", "1 song", "5 songs", "Listen together", "Radio")))
+        assertTrue("shortcut texts: $texts", texts.containsAll(listOf("Liked Music", "Downloads", "1 song", "5 songs", "Listen together")))
         val cut = texts.filter { '…' in it }
         assertTrue("cut short: $cut", cut.isEmpty())
     }

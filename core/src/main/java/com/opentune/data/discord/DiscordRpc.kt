@@ -285,7 +285,7 @@ object DiscordRpc {
                 .put("end", wall + ((now.durationMs - now.positionMs).coerceAtLeast(0) / rate).toLong()))
         }
         if (com.opentune.data.isYouTubeId(now.videoId)) {
-            activity.put("buttons", JSONArray().put(fit("Listen on YouTube Music", LABEL_MAX)).put(fit("Get NepTune", LABEL_MAX)))
+            activity.put("buttons", JSONArray().put(fit("Listen on YouTube Music", LABEL_MAX)).put(fit("Get Outro", LABEL_MAX)))
             activity.put("metadata", JSONObject().put("button_urls", JSONArray().put(watch).put(PROJECT_URL)))
         }
         applicationId.takeIf { it.isNotEmpty() }?.let { activity.put("application_id", it) }

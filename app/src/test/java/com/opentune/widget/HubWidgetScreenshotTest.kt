@@ -76,13 +76,13 @@ class HubWidgetScreenshotTest {
     }
 
     @Test fun eachTab() {
-        val headings = listOf(R.string.widget_hub_recent, R.string.widget_hub_liked, R.string.widget_hub_for_you)
-        val names = listOf("home", "library", "radio")
+        val headings = listOf(R.string.widget_hub_recent, R.string.widget_hub_liked)
+        val names = listOf("home", "library")
         val manager = AppWidgetManager.getInstance(context)
         val shadow = shadowOf(manager)
         val id = shadow.createWidget(HubWidget::class.java, R.layout.widget_hub)
         HubWidget().onUpdate(context, manager, intArrayOf(id))
-        for (tab in 0..2) {
+        for (tab in 0..1) {
             // A tap on the tab: the broadcast its PendingIntent sends.
             HubWidget().onReceive(context, Intent(context, HubWidget::class.java).setAction(HubWidgets.ACTION_TAB).putExtra(HubWidgets.EXTRA_TAB, tab))
             shadowOf(android.os.Looper.getMainLooper()).idle()
@@ -90,10 +90,6 @@ class HubWidgetScreenshotTest {
             assertEquals(context.getString(headings[tab]), view.findViewById<TextView>(R.id.widget_hub_heading).text.toString())
             save("widget-hub-${names[tab]}", view, 330, 380)
         }
-        val view = shadow.getViewFor(id)
-        assertEquals(context.getString(R.string.widget_hub_artist_radio, "Sela"), view.findViewById<TextView>(R.id.widget_row_0_title).text.toString())
-        // Sela played twice: one station for them.
-        assertEquals(context.getString(R.string.widget_hub_artist_radio, "June Arden"), view.findViewById<TextView>(R.id.widget_row_3_title).text.toString())
     }
 
     @Test fun rowsForEachTab() {

@@ -2,7 +2,6 @@ package com.opentune.data.together
 
 import com.opentune.data.isYouTubeId
 import com.opentune.data.model.Song
-import com.opentune.data.radio.Radio
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -16,8 +15,6 @@ data class Track(
     val thumb: String? = null,
     val length: String? = null,
     val album: String? = null,
-    /** For a radio station, the station itself, since its stream isn't looked up by id. */
-    val station: Radio.Station? = null,
 ) {
     fun toSong() = Song(videoId = id, title = title, artist = artist, thumbnailUrl = thumb, durationText = length, albumName = album)
 
@@ -25,7 +22,6 @@ data class Track(
         /** The track for [song], or null for one only this phone can play (its own files, a private server). */
         fun of(song: Song): Track? = when {
             isYouTubeId(song.videoId) -> Track(song.videoId, song.title, song.artist, song.thumbnailUrl, song.durationText, song.albumName)
-            Radio.isRadio(song.videoId) -> Radio.station(song.videoId)?.let { Track(song.videoId, song.title, song.artist, song.thumbnailUrl, station = it) }
             else -> null
         }
     }

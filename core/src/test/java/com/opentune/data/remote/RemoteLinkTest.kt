@@ -213,8 +213,8 @@ class RemoteLinkTest {
         assertEquals(ScannedCode.SIGN_IN, ScannedCode.of("https://justshivv.github.io/Opentune/pair/#abc"))
         assertEquals(ScannedCode.WEB_SIGN_IN, ScannedCode.of("opentune://pair/web#abc"))
         assertEquals(ScannedCode.REMOTE, ScannedCode.of(host.createInvite().link))
-        assertEquals(ScannedCode.OTHER_NEPTUNE, ScannedCode.of("opentune://together/ABCD"))
-        assertEquals(ScannedCode.NOT_NEPTUNE, ScannedCode.of("https://example.com"))
+        assertEquals(ScannedCode.OTHER_OUTRO, ScannedCode.of("opentune://together/ABCD"))
+        assertEquals(ScannedCode.NOT_OUTRO, ScannedCode.of("https://example.com"))
         // The sign-in code isn't a pairing code for the remote, and the other way round.
         assertEquals(RemoteInvite.Read.NotAnInvite, RemoteInvite.read(signIn.link))
         assertTrue(runCatching { com.opentune.data.account.PairingOffer.parse(host.createInvite().link.substringAfter('#')) }.isFailure)

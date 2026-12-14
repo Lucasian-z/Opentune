@@ -14,8 +14,6 @@ import com.opentune.data.model.NOTIFICATION_ART_PX
 import com.opentune.data.model.Song
 import com.opentune.data.model.artworkAt
 import com.opentune.data.subsonic.Subsonic
-import com.opentune.data.radio.Radio
-import androidx.media3.common.MimeTypes
 
 /**
  * Queue entries point at `opentune://track/<videoId>` rather than at a stream
@@ -51,12 +49,8 @@ fun trackUri(videoId: String): Uri = when {
     // the item cleanly if the server has been disconnected since it was queued.
     Subsonic.isSubsonic(videoId) -> Downloads.fileFor(videoId)?.let(Uri::fromFile)
         ?: Subsonic.streamUrl(videoId)?.let(Uri::parse) ?: Uri.EMPTY
-    // A station streams from its own server.
-    Radio.isRadio(videoId) -> Radio.streamUrl(videoId)?.let(Uri::parse) ?: Uri.EMPTY
     // An audiobook's chapter plays straight from the Internet Archive.
     com.opentune.data.audiobooks.Audiobooks.isChapter(videoId) -> Uri.parse(com.opentune.data.audiobooks.Audiobooks.urlOf(videoId))
-    // A podcast episode from the show's own feed plays straight from its audio file.
-    com.opentune.data.podcasts.PodcastFeeds.isFeedEpisode(videoId) -> Uri.parse(com.opentune.data.podcasts.PodcastFeeds.urlOf(videoId))
     // A download plays its file offline. With internet it streams in the best quality
     // found, on Wi-Fi only or on any network as chosen, unless the file is lossless.
     else -> Downloads.playableFile(videoId)?.let(Uri::fromFile)
@@ -131,7 +125,6 @@ fun Song.toMediaItem(): MediaItem =
     MediaItem.Builder()
         .setMediaId(videoId)
         .setUri(trackUri(videoId))
-        .apply { if (Radio.isRadio(videoId) && Radio.station(videoId)?.hls == true) setMimeType(MimeTypes.APPLICATION_M3U8) }
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(title)

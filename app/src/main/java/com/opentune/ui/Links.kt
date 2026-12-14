@@ -19,7 +19,7 @@ sealed interface LinkTarget {
     data class Elsewhere(val url: String) : LinkTarget
     /**
      * A link only YouTube can say the page of: a channel by its handle (`@name`, `/c/name`), or
-     * a playlist that may be a podcast show. Opens [fallback] when it can't be resolved.
+     * a playlist of its own. Opens [fallback] when it can't be resolved.
      */
     data class Resolve(val url: String, val fallback: LinkTarget? = null) : LinkTarget
     /** A Spotify playlist, album or song shared to the app, to bring over. */
@@ -77,7 +77,7 @@ object Links {
             path.firstOrNull() == "watch" -> valid(query["v"])?.let(::song)
                 ?: valid(query["list"])?.let { LinkTarget.Browse(playlistBrowseId(it)) }
             path.firstOrNull() == "shorts" -> valid(path.getOrNull(1))?.let(::song)
-            // A podcast's episodes are a playlist too: YouTube Music says whether it's a show.
+            // A playlist's page is YouTube Music's to name: asked, YouTube says which it is.
             path.firstOrNull() == "playlist" -> valid(query["list"])?.let { LinkTarget.Resolve(raw, LinkTarget.Browse(playlistBrowseId(it))) }
             path.firstOrNull() == "browse" -> valid(path.getOrNull(1))?.let(LinkTarget::Browse)
             path.firstOrNull() == "channel" -> valid(path.getOrNull(1))?.let(LinkTarget::Browse)
@@ -152,9 +152,7 @@ object Links {
         if (text != null && com.opentune.data.spotify.Spotify.looksLikeSpotify(text)) return LinkTarget.SpotifyImport(text)
         parse(text)?.let { return it }
         com.opentune.data.links.MusicLinks.linkIn(text)?.let { return LinkTarget.Elsewhere(it) }
-        // A podcast's own feed address opens as the show.
-        val raw = text?.let { Regex("""https?://\S+""").find(it)?.value } ?: return null
-        return if (com.opentune.data.podcasts.PodcastFeeds.looksLikeFeed(raw)) LinkTarget.Browse(com.opentune.data.podcasts.PodcastFeeds.showId(raw)) else null
+        return null
     }
 
     /** Opens what [text] links to, as a shared link would be; false when it isn't a link the app knows. */

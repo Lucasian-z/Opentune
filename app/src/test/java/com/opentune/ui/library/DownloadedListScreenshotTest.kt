@@ -150,8 +150,6 @@ abstract class DownloadedListScreenshotTest(private val size: String) {
                 if (layout.nav == NavChrome.RAIL) {
                     val tabs = listOf(
                         ChromeTab("Home", ImageVector.vectorResource(AppIcons.HomeOutline), ImageVector.vectorResource(AppIcons.Home)),
-                        ChromeTab("Radio", ImageVector.vectorResource(AppIcons.RadioOutline), ImageVector.vectorResource(AppIcons.Radio)),
-                        ChromeTab("Podcasts", ImageVector.vectorResource(AppIcons.Podcasts)),
                         ChromeTab("Library", ImageVector.vectorResource(AppIcons.LibraryMusicOutline), ImageVector.vectorResource(AppIcons.LibraryMusic)),
                     )
                     NavRail(tabs, 3, {}, searchSelected = false, onSearch = {}, modifier = Modifier.align(Alignment.CenterStart))

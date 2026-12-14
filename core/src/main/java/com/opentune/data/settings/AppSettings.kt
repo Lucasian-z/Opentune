@@ -172,9 +172,9 @@ fun performanceApplied(ui: InterfaceSettings, pb: PlaybackSettings, profile: Per
 /** How music reaches the DAC unchanged. */
 @Serializable
 enum class BitPerfectOutput(val label: String, val summary: String) {
-    OFF("Off", "Audio goes through Android's mixer and NepTune's effects"),
+    OFF("Off", "Audio goes through Android's mixer and Outro's effects"),
     USB_ANDROID("USB DAC", "Android 14 opens the DAC at each track's own rate and bit depth, without mixing or resampling"),
-    USB_DIRECT("USB DAC (direct driver)", "NepTune drives the DAC itself, on any Android version, at each track's own rate. Asks for USB permission"),
+    USB_DIRECT("USB DAC (direct driver)", "Outro drives the DAC itself, on any Android version, at each track's own rate. Asks for USB permission"),
     BUILT_IN("Built-in DAC (exclusive)", "For phones and players with their own DAC: the headphone or line output opened exclusively at each track's rate. Not every device allows it"),
     HEADPHONE_JACK("Headphone jack", "The phone's own 3.5 mm jack at each track's rate and bit depth: Android 14's bit-perfect path where the phone offers it for the jack, otherwise the jack opened exclusively. Not every phone allows it"),
 }
@@ -417,7 +417,7 @@ enum class EqPreset(val label: String, val bands: List<Float>, val summary: Stri
     LOUDNESS("Loudness", resampleBands(listOf(5f, 3f, 0f, -1f, 0f, 3f, 4f)), "Punchy lows and highs for noisy places", EqGroup.SITUATION),
     PHONE_SPEAKER("Phone speaker", listOf(-6f, -6f, -3f, 1f, 2.5f, 2f, 1f, 0f, 0f, 1f, 2f, 2f, 1f, 0.5f, 0f), "Leaves out bass a small speaker can't play, so it doesn't rattle", EqGroup.SITUATION),
     CAR("Car", listOf(3f, 3f, 2.5f, 1f, 0f, -1f, -1f, 0f, 0.5f, 1f, 1.5f, 2f, 2f, 1.5f, 1f), "Lows and clarity that carry over road noise", EqGroup.SITUATION),
-    SPEECH("Speech", listOf(-6f, -5f, -3f, -1f, 0f, 0.5f, 1f, 1.5f, 2f, 3f, 3f, 2f, 0f, -1f, -2f), "Podcasts and talk: voices forward, rumble gone", EqGroup.SITUATION),
+    SPEECH("Speech", listOf(-6f, -5f, -3f, -1f, 0f, 0.5f, 1f, 1.5f, 2f, 3f, 3f, 2f, 0f, -1f, -2f), "Speech and talk: voices forward, rumble gone", EqGroup.SITUATION),
     VOCAL_CLARITY("Vocal clarity", listOf(-1.5f, -1.5f, -1f, -0.5f, 0f, -0.5f, 0f, 1f, 2f, 3f, 3f, 2f, 1f, 0.5f, 0f), "Singers step out of the mix", EqGroup.SITUATION),
     BASS("Bass", resampleBands(listOf(6f, 4f, 1f, 0f, 0f, 0f, 0f)), "More low end", EqGroup.GENRE),
     DEEP_BASS("Deep bass", listOf(6f, 5.5f, 4.5f, 3f, 1.5f, 0f, -1f, -1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f), "Sub-bass you feel", EqGroup.GENRE),
@@ -491,7 +491,7 @@ data class PlaybackSettings(
     val smartShuffle: Boolean = true,
     val stopOnTaskRemoved: Boolean = true,
     /**
-     * TV: pause when NepTune leaves the screen (Home pressed, another app opened), keeping the
+     * TV: pause when Outro leaves the screen (Home pressed, another app opened), keeping the
      * queue where it is. Off by default, so music carries on in the background as before (#137).
      */
     val pauseWhenLeaving: Boolean = false,
@@ -630,7 +630,7 @@ data class InterfaceSettings(
     val reduceAnimation: Boolean = false,
     /**
      * "What's this song?" from Quick Settings, the widget or the icon's shortcut listens in a
-     * small card over the app on screen instead of opening NepTune, while Android lets the app
+     * small card over the app on screen instead of opening Outro, while Android lets the app
      * display over other apps.
      */
     val recognizeOverApps: Boolean = true,
@@ -695,10 +695,6 @@ data class InterfaceSettings(
     val homeStreaks: Boolean = true,
     /** The daylist card near the top of Home. */
     val homeDaylist: Boolean = true,
-    /** The Podcasts tab in the dock and podcast rows on Home; off, both are left out. */
-    val podcasts: Boolean = true,
-    /** The Radio tab in the dock (the account's mixes and live stations); off, the dock is a tab shorter. */
-    val radioTab: Boolean = true,
     /** The full-screen video fills the screen instead of fitting inside it; the fit/fill button and a two-finger pinch set it, and it is kept between sessions. */
     val videoCrop: Boolean = false,
     /** The fitted full-screen video's colours glow into the black around it, YouTube's ambient mode; the button beside fit/fill sets it. */

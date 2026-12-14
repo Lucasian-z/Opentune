@@ -194,11 +194,9 @@ class CastMirror(private val context: Context, private val player: Player, priva
                     follow { player.play() }
                 }
                 val drift = player.currentPosition - s.positionNow()
-                // A station has no place to keep in step with.
-                val live = current?.let(com.opentune.data.radio.Radio::isRadio) == true
                 // Only a position the device has shown it keeps: one that says 0:00 throughout would
                 // pull the phone, and its seek bar and lyrics, back to the start over and over.
-                if (!settling && !live && s.positionKnown && kotlin.math.abs(drift) > DRIFT_MS) follow { player.seekTo(s.positionNow()) }
+                if (!settling && s.positionKnown && kotlin.math.abs(drift) > DRIFT_MS) follow { player.seekTo(s.positionNow()) }
             }
             // Paused on the device itself, by its remote.
             RemoteState.PAUSED -> if (player.playWhenReady && !settling && !waiting) follow { player.pause() }

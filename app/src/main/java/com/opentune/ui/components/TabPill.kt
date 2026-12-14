@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * The glass pill at the top right of the tab pages (Home, Radio, Podcasts, Library): the page's
+ * The glass pill at the top right of the tab pages (Home, Search, Settings, Library): the page's
  * own buttons, then the account. The app shell draws it once, above the pages ([TabPillBar]), so
  * it stays where it is as the tabs change and as the page scrolls under it; each tab page only
  * says which buttons go in it ([rememberTabPill]) and keeps the pill's room in its header

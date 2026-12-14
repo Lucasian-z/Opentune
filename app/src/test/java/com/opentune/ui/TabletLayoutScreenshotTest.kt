@@ -146,8 +146,6 @@ abstract class TabletLayoutScreenshotTest(private val size: String) {
                 if (layout.nav == NavChrome.RAIL) {
                     val tabs = listOf(
                         ChromeTab("Home", ImageVector.vectorResource(AppIcons.HomeOutline), ImageVector.vectorResource(AppIcons.Home)),
-                        ChromeTab("Radio", ImageVector.vectorResource(AppIcons.RadioOutline), ImageVector.vectorResource(AppIcons.Radio)),
-                        ChromeTab("Podcasts", ImageVector.vectorResource(AppIcons.Podcasts)),
                         ChromeTab("Library", ImageVector.vectorResource(AppIcons.LibraryMusicOutline), ImageVector.vectorResource(AppIcons.LibraryMusic)),
                     )
                     NavRail(tabs, 0, {}, searchSelected = false, onSearch = {}, modifier = Modifier.align(Alignment.CenterStart))
@@ -237,14 +235,6 @@ abstract class TabletLayoutScreenshotTest(private val size: String) {
 
     @Test fun liked() {
         shoot("liked") { Shell(hasSong = false) { padding -> com.opentune.ui.library.LikedScreen(padding, actions, onBack = {}) } }
-    }
-
-    @Test fun radio() {
-        shoot("radio") { Shell(hasSong = false) { padding -> com.opentune.ui.radio.RadioMixesScreen(padding, {}, {}, {}, {}, {}) } }
-    }
-
-    @Test fun podcasts() {
-        shoot("podcasts") { Shell(hasSong = false) { padding -> com.opentune.ui.podcasts.PodcastsScreen(padding, actions, onOpenShow = {}) } }
     }
 
     @Test fun home() {

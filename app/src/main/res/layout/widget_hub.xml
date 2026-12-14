@@ -107,14 +107,6 @@
                 android:text="@string/widget_hub_library" android:textColor="#FF16181D" android:textSize="11sp" android:fontFamily="sans-serif-medium"
                 android:importantForAccessibility="no" />
         </LinearLayout>
-        <LinearLayout android:id="@+id/widget_tab_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-            android:orientation="vertical" android:gravity="center" android:background="@drawable/widget_hub_tab" android:contentDescription="@string/widget_hub_radio">
-            <ImageView android:id="@+id/widget_tab_2_icon" android:layout_width="22dp" android:layout_height="22dp" android:importantForAccessibility="no"
-                android:src="@drawable/symbol_radio_rounded" android:tint="#FF16181D" tools:ignore="UseAppTint" />
-            <TextView android:id="@+id/widget_tab_2_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp"
-                android:text="@string/widget_hub_radio" android:textColor="#FF16181D" android:textSize="11sp" android:fontFamily="sans-serif-medium"
-                android:importantForAccessibility="no" />
-        </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

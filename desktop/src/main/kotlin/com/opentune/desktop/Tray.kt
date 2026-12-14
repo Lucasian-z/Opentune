@@ -33,7 +33,7 @@ internal fun ApplicationScope.TrayMenu(onShow: () -> Unit, onQuit: () -> Unit) {
     val song = queue.getOrNull(index)
     Tray(
         icon = rememberLogo(Logo.APP),
-        tooltip = song?.let { "NepTune · ${it.title} · ${it.artist}" } ?: "NepTune",
+        tooltip = song?.let { "Outro · ${it.title} · ${it.artist}" } ?: "Outro",
         onAction = onShow,
         menu = {
             song?.let { Item("${it.title} · ${it.artist}", enabled = false, onClick = {}) }
@@ -41,7 +41,7 @@ internal fun ApplicationScope.TrayMenu(onShow: () -> Unit, onQuit: () -> Unit) {
             Item("Next", enabled = song != null, onClick = Player::next)
             Item("Previous", enabled = song != null, onClick = Player::previous)
             Separator()
-            Item("Show NepTune", onClick = onShow)
+            Item("Show Outro", onClick = onShow)
             Item(if (mini) "Close the mini player" else "Mini player", onClick = MiniWindow::toggle)
             // A window that opens and stays black (an older Intel graphics driver) is still
             // running, so the start guard never moves it to another renderer. From here the

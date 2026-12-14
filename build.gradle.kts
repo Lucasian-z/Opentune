@@ -1,4 +1,25 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
+
+/*
+ * Outro's version, for every module that reports one. It starts at 0.5.0, and each packaging
+ * build moves the patch and the version code up by one so no two APKs are the same build: CI's
+ * packaging job passes its run number in OUTRO_BUILD_NUMBER for that step, and nothing is ever
+ * written back to the repo, so a build can't set off another one. Building locally gives the
+ * base as it stands. Passing -PversionName=0.5.7 -PversionCode=107, or APP_VERSION_NAME /
+ * APP_VERSION_CODE, sets both by hand.
+ */
+val outroBaseVersionName = "0.5.0"
+val outroBaseVersionCode = 100
+val outroBuildStep = providers.environmentVariable("OUTRO_BUILD_NUMBER").orNull?.toIntOrNull() ?: 0
+val outroNameOverride = providers.gradleProperty("versionName").orNull
+    ?: providers.environmentVariable("APP_VERSION_NAME").orNull
+val outroCodeOverride = (providers.gradleProperty("versionCode").orNull
+    ?: providers.environmentVariable("APP_VERSION_CODE").orNull)?.toIntOrNull()
+extra["outroVersionName"] = outroNameOverride
+    ?: outroBaseVersionName.substringBeforeLast('.') + "." +
+        ((outroBaseVersionName.substringAfterLast('.').toIntOrNull() ?: 0) + outroBuildStep)
+extra["outroVersionCode"] = outroCodeOverride ?: (outroBaseVersionCode + outroBuildStep)
+
 plugins {
     id("com.android.application") version "8.10.1" apply false
     id("com.android.library") version "8.10.1" apply false

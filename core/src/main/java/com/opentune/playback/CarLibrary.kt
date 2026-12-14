@@ -1,6 +1,5 @@
 package com.opentune.playback
 
-import com.opentune.data.radio.Radio
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -74,8 +73,6 @@ class CarLibrary(private val context: Context) {
             parentId == LIBRARY -> libraryItems()
             parentId == LIKED -> songs(LIKED, LibraryStore.liked.value.map { it.toSong() })
             parentId == DOWNLOADS -> songs(DOWNLOADS, Downloads.doneNow().map { it.song.toSong() })
-            // Favourite stations, then others played lately; next and previous change station.
-            parentId == RADIO -> songs(RADIO, radioStations().map { it.toSong() })
             parentId.startsWith(PLAYLIST) -> {
                 val playlist = LibraryStore.playlists.value.firstOrNull { it.id == parentId.removePrefix(PLAYLIST) }
                 songs(parentId, playlist?.songs.orEmpty().map { it.toSong() })
@@ -135,7 +132,7 @@ class CarLibrary(private val context: Context) {
 
     /**
      * The queue for the song at [at] in [songs], tapped in the list [parent]: a list of its own
-     * (an album, a playlist, Liked songs, an artist's top songs, the radio stations) plays on from
+     * (an album, a playlist, Liked songs, an artist's top songs) plays on from
      * there, in its order. Home's rows of songs (Quick picks, Listen again), Recent and search
      * results only sit together loosely: the song plays alone, and its radio follows it, as on
      * YouTube Music and in the app. Queued with the rest of such a row, the songs after it had
@@ -201,9 +198,6 @@ class CarLibrary(private val context: Context) {
         LibraryStore.playlists.value.forEach { p ->
             add(folder("$PLAYLIST${p.id}", p.name, subtitle = com.opentune.i18n.Tr.f("{0} songs", p.songs.size), artwork = p.songs.firstOrNull()?.thumbnailUrl, type = MediaMetadata.MEDIA_TYPE_PLAYLIST))
         }
-        if (radioStations().isNotEmpty()) {
-            add(folder(RADIO, "Radio", subtitle = "Your stations", artwork = radioStations().firstOrNull()?.favicon))
-        }
         Subsonic.server.value?.let { server ->
             add(folder(SERVER, "Your music server", subtitle = server.url.substringAfter("://"), browsableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
         }
@@ -237,8 +231,6 @@ class CarLibrary(private val context: Context) {
         }
         return top + more
     }
-
-    private fun radioStations() = (Radio.favourites.value + Radio.recent.value).distinctBy { it.uuid }
 
     private fun songs(parent: String, songs: List<Song>, group: String? = null): List<MediaItem> {
         listed[parent] = songs
@@ -343,7 +335,6 @@ class CarLibrary(private val context: Context) {
         private const val COLLECTION = "collection:"
         private const val ARTIST = "artist:"
         const val SERVER = "server"
-        const val RADIO = "radio"
         private const val SERVER_ALBUM = "server-album:"
         private const val SERVER_PLAYLIST = "server-playlist:"
         private const val SEP = '|'

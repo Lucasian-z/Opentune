@@ -4,7 +4,6 @@ import com.opentune.data.model.Song
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,17 +36,6 @@ class AlbumCoversTest {
     @Test
     fun anotherArtistMatchesNothing() {
         assertTrue(AlbumCovers.releaseGroups(response, "Rick Astley").isEmpty())
-    }
-
-    @Test
-    fun everyTrackButARadioStationIsLookedUp() {
-        assertTrue(AlbumCovers.wants(Song("a", "t", "x", "https://i.ytimg.com/vi/a/hqdefault.jpg")))
-        assertTrue(AlbumCovers.wants(Song("local:1", "t", "x", null)))
-        // MediaStore's address for a local file's art, which may hold nothing.
-        assertTrue(AlbumCovers.wants(Song("local:1", "t", "x", "content://media/external/audio/albumart/7")))
-        // YouTube Music's own covers are smaller than Apple's masters, so they're upgraded too.
-        assertTrue(AlbumCovers.wants(Song("a", "t", "x", "https://lh3.googleusercontent.com/abc=w544-h544")))
-        assertFalse(AlbumCovers.wants(Song("radio:abc", "Station", "", null)))
     }
 
     private fun deezer(rows: String) = Json.parseToJsonElement("""{"data":[$rows]}""").jsonObject

@@ -1,4 +1,4 @@
-package com.opentune.data.radio
+package com.opentune.data
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -17,9 +17,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The phone's rough position, for finding radio stations nearby. Only
- * approximate location is asked for; the position is used for one search
- * and isn't kept.
+ * The phone's rough position, for the country its charts and festivals are
+ * taken from. Only approximate location is asked for; the position is used
+ * for one lookup and isn't kept.
  */
 object ApproxLocation {
     private const val FRESH_MS = 30 * 60 * 1000L
@@ -66,9 +66,12 @@ object ApproxLocation {
         if (!Geocoder.isPresent()) return@withContext null
         runCatching {
             @Suppress("DEPRECATION")
-            Geocoder(context, java.util.Locale.ENGLISH).getFromLocation(Radio.coarse(latitude), Radio.coarse(longitude), 1)?.firstOrNull()
+            Geocoder(context, java.util.Locale.ENGLISH).getFromLocation(coarse(latitude), coarse(longitude), 1)?.firstOrNull()
         }.getOrNull()?.let { Place(it.locality ?: it.subAdminArea, it.adminArea, it.countryCode) }
     }
+
+    /** A coordinate rounded to two decimals, so the geocoder only learns the rough area. */
+    private fun coarse(v: Double) = Math.round(v * 100) / 100.0
 
     private const val FUSED = "fused"
 }

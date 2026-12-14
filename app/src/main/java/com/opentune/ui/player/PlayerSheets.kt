@@ -185,7 +185,7 @@ private fun Unsupported(text: String) {
 }
 
 /**
- * Fast playback speed picker for podcasts and spoken audio: one-tap speed
+ * Fast playback speed picker for spoken audio: one-tap speed
  * presets (0.75x to 2x) and a fine-tune slider. Changes apply live to Media3/ExoPlayer.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

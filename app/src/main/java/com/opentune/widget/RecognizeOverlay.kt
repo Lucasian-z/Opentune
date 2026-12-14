@@ -52,7 +52,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * "What's this song?" without leaving the app on screen: a small card over it that listens,
- * then shows what it heard. Opening NepTune to listen sent YouTube (or whatever was playing
+ * then shows what it heard. Opening Outro to listen sent YouTube (or whatever was playing
  * a video) to the background, where it paused, and the recogniser then heard nothing.
  *
  * Started from the Quick Settings tile, the home-screen widget and the icon's shortcut when
@@ -65,7 +65,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * which goes foreground and then starts [Recognizer], the same engine the app's own page
  * uses. If Android still refuses, the card says so and offers to open the app instead.
  *
- * It never asks for audio focus, so the app below keeps playing; it never starts NepTune's
+ * It never asks for audio focus, so the app below keeps playing; it never starts Outro's
  * player unless Play is tapped. The window can't take focus and is the card's size, so
  * touches beside it reach the app below.
  */
@@ -97,7 +97,7 @@ object RecognizeOverlay {
 
     internal var engine: Engine = AppEngine
 
-    /** Plays a song in NepTune, only when the card's Play is tapped; tests put in their own. */
+    /** Plays a song in Outro, only when the card's Play is tapped; tests put in their own. */
     internal var player: suspend (Context, Song) -> Unit = ::playHere
 
     private val _card = MutableStateFlow<Card?>(null)
@@ -267,7 +267,7 @@ object RecognizeOverlay {
         listen()
     }
 
-    /** Plays the song in NepTune: only now does anything start the player. */
+    /** Plays the song in Outro: only now does anything start the player. */
     internal fun play() {
         val found = _card.value as? Card.Found ?: return
         if (found.finding) return

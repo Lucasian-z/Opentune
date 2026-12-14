@@ -159,7 +159,6 @@ internal object AppIcons {
     val PlayCircle = R.drawable.symbol_play_circle_rounded
     val PlaylistAdd = R.drawable.symbol_playlist_add_rounded
     val PlaylistPlay = R.drawable.symbol_playlist_play_rounded
-    val Podcasts = R.drawable.symbol_podcasts_rounded
     val Public = R.drawable.symbol_public
     val PushPin = R.drawable.symbol_keep_rounded
     val QrCode2 = R.drawable.symbol_qr_code_2_rounded

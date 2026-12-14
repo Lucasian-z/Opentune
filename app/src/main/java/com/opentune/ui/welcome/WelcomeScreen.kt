@@ -192,7 +192,7 @@ fun WelcomeScreen(
     // network's country when it's declined). A device without location (a TV) isn't asked.
     var locationAnswered by rememberSaveable {
         mutableStateOf(
-            com.opentune.data.radio.ApproxLocation.granted(context) ||
+            com.opentune.data.ApproxLocation.granted(context) ||
                     !context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LOCATION),
         )
     }
@@ -812,7 +812,6 @@ private fun ChoicePill(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun previewTabs() = listOf(
     ChromeTab("Home", ImageVector.vectorResource(AppIcons.Home), ImageVector.vectorResource(AppIcons.Home)),
     ChromeTab("Explore", ImageVector.vectorResource(AppIcons.Explore), ImageVector.vectorResource(AppIcons.Explore)),
-    ChromeTab("Podcasts", ImageVector.vectorResource(AppIcons.Podcasts), ImageVector.vectorResource(AppIcons.Podcasts)),
     ChromeTab("Library", ImageVector.vectorResource(AppIcons.LibraryMusic), ImageVector.vectorResource(AppIcons.LibraryMusic)),
 )
 
@@ -829,7 +828,7 @@ internal fun LookPreview(picks: List<ExploreFeed.Artist>, modifier: Modifier = M
         Song(
             videoId = "welcome-preview",
             title = lead?.let { com.opentune.i18n.Tr.f("{0} mix", it.name) } ?: com.opentune.i18n.Tr.t("Your first song"),
-            artist = picks.take(3).joinToString(", ") { it.name }.ifEmpty { "NepTune" },
+            artist = picks.take(3).joinToString(", ") { it.name }.ifEmpty { "Outro" },
             thumbnailUrl = lead?.thumbnailUrl.artworkAt(240),
         )
     }

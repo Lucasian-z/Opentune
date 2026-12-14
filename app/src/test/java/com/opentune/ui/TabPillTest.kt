@@ -66,7 +66,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The tab pages (Home, Radio, Podcasts, Library) in a shell like AppRoot's: a NavHost with the
+ * The tab pages (Home, Library) in a shell like AppRoot's: a NavHost with the
  * pages' own motion, the rail and docked player on wide windows, and, [pill] on, the shell's
  * tab pill over them (off: each page draws its own pill, as before the shell held it).
  */
@@ -105,12 +105,13 @@ private fun PillShell(nav: NavHostController, pill: Boolean, hasSong: Boolean, r
                         Box(Modifier.fillMaxSize().pageBleedPadding(), propagateMinConstraints = true) { content() }
                     }
                     page("home") { com.opentune.ui.home.HomeScreen(padding, actions, {}, {}, {}) }
-                    page("mixes") { com.opentune.ui.radio.RadioMixesScreen(padding, {}, {}, {}, {}, {}) }
-                    page("podcasts") { com.opentune.ui.podcasts.PodcastsScreen(padding, actions, onOpenShow = {}, onOpenSettings = {}) }
                     page("library") {
                         com.opentune.ui.library.LibraryScreen(padding, actions, com.opentune.ui.library.LibraryNav({}, {}, {}, {}, {}, {}, {}, {}, {}))
                     }
                     page("settings") { com.opentune.ui.settings.SettingsScreen(padding, onBack = {}, onOpenEqualizer = {}, onOpenReplay = {}) }
+                    // Tab roots with no buttons of their own, as the shell leaves them: the pill is just the account.
+                    page("quiet") { com.opentune.ui.components.rememberTabPill(); Box(Modifier.fillMaxSize()) }
+                    page("quiet2") { com.opentune.ui.components.rememberTabPill(); Box(Modifier.fillMaxSize()) }
                 }
             }
             if (pill) {
@@ -122,8 +123,6 @@ private fun PillShell(nav: NavHostController, pill: Boolean, hasSong: Boolean, r
             if (layout.nav == NavChrome.RAIL) {
                 val tabs = listOf(
                     ChromeTab("Home", ImageVector.vectorResource(AppIcons.HomeOutline), ImageVector.vectorResource(AppIcons.Home)),
-                    ChromeTab("Radio", ImageVector.vectorResource(AppIcons.RadioOutline), ImageVector.vectorResource(AppIcons.Radio)),
-                    ChromeTab("Podcasts", ImageVector.vectorResource(AppIcons.Podcasts)),
                     ChromeTab("Library", ImageVector.vectorResource(AppIcons.LibraryMusicOutline), ImageVector.vectorResource(AppIcons.LibraryMusic)),
                 )
                 NavRail(tabs, 0, {}, searchSelected = false, onSearch = {}, modifier = Modifier.align(Alignment.CenterStart))
@@ -137,7 +136,7 @@ private fun PillShell(nav: NavHostController, pill: Boolean, hasSong: Boolean, r
     }
 }
 
-private val TAB_ROOTS = setOf("home", "mixes", "podcasts", "library")
+private val TAB_ROOTS = setOf("home", "library", "quiet", "quiet2")
 
 private val nowPlaying = Song("np1", "Lantern Ferry", "Ode Lark", null, "4:12", albumName = "Harbour Rooms")
 
@@ -213,8 +212,8 @@ class TabPillTest {
         assertEquals(0, inPillCount("Name a song playing nearby"))
         assertEquals(1, inPillCount("Listening history"))
 
-        // To Radio, which has no buttons of its own: the pill narrows toward the account, which stays.
-        compose.runOnUiThread { nav.navigate("mixes") { popUpTo("home"); launchSingleTop = true } }
+        // To a tab root with no buttons of its own: the pill narrows toward the account, which stays.
+        compose.runOnUiThread { nav.navigate("quiet") { popUpTo("home"); launchSingleTop = true } }
         compose.waitForIdle()
         val radio = pill()
         assertEquals(0, inPillCount("Listening history"))
@@ -224,8 +223,8 @@ class TabPillTest {
         assertTrue("narrower without the page's button", radio.width < home.width - 40f)
         assertEquals(homeAccount, account())
 
-        // Podcasts, then back Home: the recogniser returns, and the pill is where it was.
-        compose.runOnUiThread { nav.navigate("podcasts") { popUpTo("home"); launchSingleTop = true } }
+        // Another tab root without buttons, then back Home: the recogniser returns, and the pill is where it was.
+        compose.runOnUiThread { nav.navigate("quiet2") { popUpTo("home"); launchSingleTop = true } }
         compose.waitForIdle()
         assertEquals(radio, pill())
         compose.runOnUiThread { nav.popBackStack("home", inclusive = false) }
@@ -255,7 +254,7 @@ class TabPillTest {
         compose.waitForIdle()
         val home = pill()
         compose.mainClock.autoAdvance = false
-        compose.runOnUiThread { nav.navigate("mixes") { popUpTo("home"); launchSingleTop = true } }
+        compose.runOnUiThread { nav.navigate("quiet") { popUpTo("home"); launchSingleTop = true } }
         // The new page registers its (empty) set in its first frame; the pill follows in the next.
         repeat(3) { compose.mainClock.advanceTimeByFrame() }
         assertEquals(0, inPillCount("Name a song playing nearby"))
@@ -321,10 +320,6 @@ abstract class TabPillScreenshotTest(private val size: String, private val hasSo
 
     @Test fun homeBefore() = shoot("home", pill = false)
     @Test fun homeAfter() = shoot("home", pill = true)
-    @Test fun radioBefore() = shoot("radio", pill = false, start = "mixes")
-    @Test fun radioAfter() = shoot("radio", pill = true, start = "mixes")
-    @Test fun podcastsBefore() = shoot("podcasts", pill = false, start = "podcasts")
-    @Test fun podcastsAfter() = shoot("podcasts", pill = true, start = "podcasts")
     @Test fun libraryBefore() = shoot("library", pill = false, start = "library")
     @Test fun libraryAfter() = shoot("library", pill = true, start = "library")
     @Test fun midwayBefore() = shoot("home-to-library-midway", pill = false, then = ::midway)

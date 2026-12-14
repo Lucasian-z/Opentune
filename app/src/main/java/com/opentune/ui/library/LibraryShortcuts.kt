@@ -57,9 +57,6 @@ internal const val LIBRARY_SHORTCUTS_TAG = "library-shortcuts"
 /** "1 song", "2 songs". */
 internal fun songCount(n: Int): String = if (n == 1) Tr.t("1 song") else Tr.f("{0} songs", n)
 
-/** "1 show", "2 shows". */
-internal fun showCount(n: Int): String = if (n == 1) Tr.t("1 show") else Tr.f("{0} shows", n)
-
 /** Liked Music's own colours, as on its cover: a violet that warms to pink. */
 private val LIKED_VIOLET = Color(0xFF8C6AF0)
 private val LIKED_PINK = Color(0xFFF95AAE)
@@ -133,8 +130,7 @@ private fun Modifier.tap(onClick: () -> Unit): Modifier {
 }
 
 /**
- * Liked Music or Downloads (and on the Podcasts tab, the podcast library and Audiobooks):
- * its mark, the covers last added, its name and how many songs.
+ * Liked Music or Downloads: its mark, the covers last added, its name and how many songs.
  * On a phone the name sits under the mark; [wide], where the tile is long and low, beside it.
  */
 @Composable

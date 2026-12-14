@@ -1,4 +1,4 @@
-# Builds NepTune for desktop (web/desktop: the web player in an Electron window) for Windows,
+# Builds Outro for desktop (web/desktop: the web player in an Electron window) for Windows,
 # macOS and Linux, and keeps the installers as workflow artifacts. Run by hand with a tag, it
 # builds that tag as the app's version (versionName in app/build.gradle.kts) and attaches the
 # installers to its GitHub release, beside the Compose app's (desktop-release.yml).
@@ -47,7 +47,7 @@ jobs:
         run: |
           v="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
           node -e "const f='web/desktop/package.json',p=JSON.parse(require('fs').readFileSync(f,'utf8'));p.version=process.argv[1];require('fs').writeFileSync(f,JSON.stringify(p,null,2)+'\n')" "$v"
-          echo "Building NepTune $v"
+          echo "Building Outro $v"
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -68,7 +68,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
         with:
-          name: neptune-desktop-${{ matrix.name }}
+          name: outro-desktop-${{ matrix.name }}
           path: |
             web/desktop/release/*.exe
             web/desktop/release/*.dmg
@@ -91,7 +91,7 @@ jobs:
           path: repo
       - uses: actions/download-artifact@v4
         with:
-          pattern: neptune-desktop-*
+          pattern: outro-desktop-*
           path: installers
           merge-multiple: true
       - name: Checksums
@@ -101,13 +101,13 @@ jobs:
           set -euo pipefail
           cd installers
           ls -la
-          sha256sum * > "NepTune-desktop-$TAG-SHA256SUMS.txt"
+          sha256sum * > "Outro-desktop-$TAG-SHA256SUMS.txt"
       # The signature the app checks before it runs an update (docs/desktop-updates.md).
       - name: Sign the list for in-app updates
         env:
           TAG: ${{ inputs.tag }}
           DESKTOP_UPDATE_SIGNING_KEY: ${{ secrets.DESKTOP_UPDATE_SIGNING_KEY }}
-        run: repo/scripts/release/sign-update-sums.sh "installers/NepTune-desktop-$TAG-SHA256SUMS.txt" repo
+        run: repo/scripts/release/sign-update-sums.sh "installers/Outro-desktop-$TAG-SHA256SUMS.txt" repo
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}

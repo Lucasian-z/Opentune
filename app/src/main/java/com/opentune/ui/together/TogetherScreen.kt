@@ -241,7 +241,7 @@ internal fun StartRoom(
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Hero(height = 148.dp)
                 Text(
-                    if (invite != null) "Listen with your friends in NepTune. Tap Join when you’re ready."
+                    if (invite != null) "Listen with your friends in Outro. Tap Join when you’re ready."
                     else "Start a room and friends hear what you play, in step, on their own phones. Or join a friend's room with their code.",
                     style = MaterialTheme.typography.bodyLarge,
                     // Body text at full strength: the grey it had read faint on black.
@@ -520,7 +520,7 @@ private fun PrivacyNote() {
         Text("How rooms work", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
         listOf(
             AppIcons.Lock to "Music, chat and voice messages are encrypted.",
-            AppIcons.Podcasts to "Rooms run over public Nostr relays, which only pass messages along and don't keep them.",
+            AppIcons.Public to "Rooms run over public Nostr relays, which only pass messages along and don't keep them.",
             AppIcons.PhoneAndroid to "Each phone plays the music itself.",
         ).forEach { (icon, line) ->
             Row(verticalAlignment = Alignment.Top) {

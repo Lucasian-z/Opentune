@@ -76,7 +76,7 @@ internal data class AheadWant(
 /**
  * The songs to ready ahead of time, from [upcoming] (the songs after the playing one, in play
  * order): none with Preload upcoming songs off ([preload]); otherwise, of the next [saavnAhead],
- * those [eligible] (not a file, a podcast or a server's song), for JioSaavn when [saavn] is
+ * those [eligible] (not a file or a server's song), for JioSaavn when [saavn] is
  * allowed, and of the next [losslessAhead] with their FLAC searched for too when [lossless] is.
  * Places are counted before any are left out, so no FLAC is looked for past [losslessAhead]. A
  * song there twice is readied once.

@@ -9,12 +9,12 @@ plugins {
  * services, the library and settings, downloads, and the player service.
  * No UI lives here.
  *
- * The app's version is set in app/build.gradle.kts, where releases change it;
- * it's read from there so this module reports the same one.
+ * The app's version is set in the root build.gradle.kts, where releases change it (app builds
+ * 0.5.0 and steps its patch up for every packaging build); it's read from there so this module
+ * reports the same one.
  */
-val appBuild = rootProject.file("app/build.gradle.kts").readText()
-val appVersionName = Regex("""versionName = "([^"]+)"""").find(appBuild)!!.groupValues[1]
-val appVersionCode = Regex("""versionCode = (\d+)""").find(appBuild)!!.groupValues[1]
+val appVersionName = rootProject.extra["outroVersionName"] as String
+val appVersionCode = (rootProject.extra["outroVersionCode"] as Int).toString()
 
 // Registered OpenTune application credentials are supplied by the build owner.
 // Last.fm mobile authentication requires these; listeners only enter their login.

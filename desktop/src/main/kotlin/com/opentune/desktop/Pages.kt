@@ -6,7 +6,6 @@ import com.opentune.data.model.SearchFilter
 import com.opentune.data.model.SearchResult
 import com.opentune.data.model.ShelfItem
 import com.opentune.data.model.Song
-import com.opentune.data.podcasts.PodcastParser
 import kotlinx.coroutines.async
 
 /** What the desktop pages show, from YouTube Music through the shared client. */
@@ -157,12 +156,11 @@ object Pages {
     suspend fun suggestions(input: String): List<String> =
         InnertubeParser.parseSearchSuggestions(Innertube.searchSuggestions(input)).distinct().take(8)
 
-    /** The songs behind a card: an album or playlist's tracks (every page of them), an artist's top songs, a podcast's episodes. */
+    /** The songs behind a card: an album or playlist's tracks (every page of them), an artist's top songs. */
     suspend fun songsOf(browseId: String): List<Song> {
         if (browseId.startsWith("VL")) return listing(browseId).songs
         val page = Innertube.browse(browseId)
         if (browseId.startsWith("UC")) return InnertubeParser.parseArtistPage(page).songs
-        if (browseId.startsWith("MPSP")) return PodcastParser.parseShow(browseId, page).episodes.map { it.toSong() }
         return InnertubeParser.parsePlaylistShelf(page)?.songs?.takeIf { it.isNotEmpty() }
             ?: InnertubeParser.collectSongsDeep(page)
     }

@@ -191,7 +191,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             com.opentune.ui.spotify.SpotifyConnection.refresh()
             com.opentune.ui.spotify.SpotifyConnection.syncPlaylists()
             player.currentSong.distinctUntilChangedBy { it?.videoId }.collectLatest { song ->
-                if (song == null || !com.opentune.data.covers.AlbumCovers.wants(song)) return@collectLatest
+                if (song == null) return@collectLatest
                 val ui = AppSettings.ui.value
                 // Clips are only fetched where they may play: motion allowed, and off mobile data when asked.
                 val moving = !ui.reduceAnimation && !(ui.animatedCoversWifiOnly && AppSettings.onMeteredNetwork())
@@ -288,12 +288,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             AppSettings.lyrics.map { Triple(it.ordered, it.preferWordSynced, it.chosen) }.distinctUntilChanged(),
         ) { song, _ -> song }.collectLatest { song ->
             if (song == null) return@collectLatest
-            // A station has no fixed song to look lyrics up for.
-            if (com.opentune.data.radio.Radio.isRadio(song.videoId)) {
-                _lyrics.value = LyricsState.NotFound
-                com.opentune.lyrics.NowPlayingLyrics.set(song.videoId, null)
-                return@collectLatest
-            }
             _lyrics.value = LyricsState.Loading
             com.opentune.lyrics.NowPlayingLyrics.set(song.videoId, null)
             // LRCLIB matches on duration, and the player's figure is exact
@@ -431,8 +425,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             player.restoreUpcoming(cleared)
         }
     }
-    /** A song on its own; the service follows it with radio. */
-    fun startRadio(song: Song) { if (!toRoom(song) && !remotePick { Connect.playOnRemote(listOf(song), 0) }) player.play(song, com.opentune.i18n.Tr.f("{0} radio", song.title)) }
     fun seekTo(positionMs: Long) { if (!Connect.seekTo(positionMs) && !Together.intercept(Together.Control.Seek(positionMs))) player.seekTo(positionMs) }
     fun positionMs(): Long = remote.value?.let { far ->
         // Counted on from its last report, never past the song's end while the next report is on its way.

@@ -248,7 +248,7 @@ object Downloads {
     @Synchronized
     fun enqueue(context: Context, song: Song): Boolean {
         // YouTube songs and songs from the listener's own Subsonic/Navidrome server are kept offline;
-        // anything else (a station, a podcast, a local file) already has its own copy here.
+        // anything else (a local file) already has its own copy here.
         if (!com.opentune.data.isYouTubeId(song.videoId) && !Subsonic.isSubsonic(song.videoId)) return false
         val existing = _entries.value[song.videoId]
         // An explicit download keeps this copy permanently, outside the smart budget.

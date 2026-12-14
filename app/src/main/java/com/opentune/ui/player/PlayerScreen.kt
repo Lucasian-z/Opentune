@@ -433,8 +433,7 @@ fun PlayerLayout(
     val theme = state.theme
     val sound = state.sound
     val isEpisode = remember(current.videoId) {
-        com.opentune.data.podcasts.Podcasts.isEpisode(current.videoId) || com.opentune.data.podcasts.PodcastFeeds.isFeedEpisode(current.videoId) ||
-                com.opentune.data.audiobooks.Audiobooks.isChapter(current.videoId)
+        com.opentune.data.audiobooks.Audiobooks.isChapter(current.videoId)
     }
 
     var paneName by rememberSaveable { mutableStateOf(if (initialLyrics) Pane.LYRICS.name else Pane.COVER.name) }
@@ -2772,7 +2771,7 @@ fun PlayerLayout(
                             close()
                             scope.launch {
                                 val log = LogExport.recent()
-                                clipboard.setPrimaryClip(ClipData.newPlainText("NepTune log", log))
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Outro log", log))
                                 com.opentune.data.Pills.done("Log copied", context)
                             }
                         }

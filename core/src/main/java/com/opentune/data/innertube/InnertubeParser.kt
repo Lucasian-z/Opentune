@@ -747,7 +747,7 @@ object InnertubeParser {
     data class LibraryItemPage(val items: List<ShelfItem>, val continuation: String?)
 
     /**
-     * The cards on a library feed — saved playlists, albums, artists, podcasts.
+     * The cards on a library feed — saved playlists, albums, artists.
      *
      * Library pages remember whether the account last used the grid or the list
      * view, and serve `musicTwoRowItemRenderer` cards for one and

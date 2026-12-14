@@ -41,7 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.opentune.data.Festivals
-import com.opentune.data.radio.ApproxLocation
+import com.opentune.data.ApproxLocation
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -123,7 +123,7 @@ internal fun FestivalCard(prompt: FestivalPrompt) {
             Column(Modifier.weight(1f)) {
                 Text("Festival wishes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "NepTune can greet you on the festivals where you live. It uses your rough location once to know your country, and keeps only that. Not now asks again in about six weeks.",
+                    "Outro can greet you on the festivals where you live. It uses your rough location once to know your country, and keeps only that. Not now asks again in about six weeks.",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 4.dp),
                 )

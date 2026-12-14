@@ -33,8 +33,6 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.session.MediaSession
 import androidx.media3.session.LibraryResult
-import com.opentune.data.radio.Radio
-import com.opentune.data.podcasts.Podcasts
 import com.opentune.data.sponsorblock.SponsorBlock
 import android.os.Bundle
 import androidx.media3.session.SessionResult
@@ -296,7 +294,7 @@ class PlaybackService : MediaLibraryService() {
         if (token != null && startupSelections[token]?.selected == null) return null
         var uri = withoutStartup(selectedUri(raw))
         val id = videoIdOf(uri)
-        if (id != null && isYouTubeId(id) && !Podcasts.isEpisode(id) && externalStreamKeyOf(uri) == null && uri.getQueryParameter("fallback") == null) {
+        if (id != null && isYouTubeId(id) && externalStreamKeyOf(uri) == null && uri.getQueryParameter("fallback") == null) {
             uri = uri.buildUpon().appendQueryParameter("fallback", "youtube").build()
         }
         return item.buildUpon().setUri(uri).build()
@@ -390,7 +388,7 @@ class PlaybackService : MediaLibraryService() {
                         videoSide, audioSide,
                     )
                 }
-                if (!isYouTubeId(id) || Podcasts.isEpisode(id) || externalStreamKeyOf(uri) != null ||
+                if (!isYouTubeId(id) || externalStreamKeyOf(uri) != null ||
                     uri.getQueryParameter("fallback") == "youtube") return sources.createMediaSource(mediaItem)
                 val token = java.util.UUID.randomUUID().toString()
                 val tagged = uri.buildUpon().appendQueryParameter("startup", token).build()
@@ -700,7 +698,7 @@ class PlaybackService : MediaLibraryService() {
                 performance = { AppSettings.playback.value.automixPerformance },
                 // How each song read for a blend sounds, kept for the queue's choices (see QueueEngine).
                 heard = { uri, traits ->
-                    videoIdOf(uri)?.takeUnless { Podcasts.isEpisode(it) }?.let { com.opentune.data.reco.SongTraitStore.add(it, traits) }
+                    videoIdOf(uri)?.let { com.opentune.data.reco.SongTraitStore.add(it, traits) }
                 },
                 reader = { uri, network ->
                     val id = videoIdOf(uri)
@@ -720,7 +718,7 @@ class PlaybackService : MediaLibraryService() {
                         // its end often isn't in yet when it's read) and the next song's first half minute
                         // (under Data saver only its first 10 s are fetched ahead). The player then plays
                         // those bytes from the cache.
-                        if (network && !Podcasts.isEpisode(id)) add(cached)
+                        if (network) add(cached)
                     }
                 },
             ).also { mixAnalyzer = it },
@@ -1661,8 +1659,8 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
             watchSegments(mediaItem)
-            // A podcast episode, or anything else much longer than a song, picks up where it was left.
-            mediaItem?.mediaId?.let { com.opentune.data.audiobooks.Audiobooks.resumeAt(it) ?: Podcasts.resumeAt(it) ?: com.opentune.data.library.ResumePoints.resumeAt(it) }?.let { at ->
+            // An audiobook chapter, or anything else much longer than a song, picks up where it was left.
+            mediaItem?.mediaId?.let { com.opentune.data.audiobooks.Audiobooks.resumeAt(it) ?: com.opentune.data.library.ResumePoints.resumeAt(it) }?.let { at ->
                 mediaSession?.player?.takeIf { it.currentPosition < RESUME_SLACK_MS }?.seekTo(at)
             }
             // The same song on a better stream is not a new listen.
@@ -1744,22 +1742,6 @@ class PlaybackService : MediaLibraryService() {
             applyLoudness()
         }
 
-        /** A radio station names the song on air (ICY); shown as the station's second line. */
-        override fun onMetadata(metadata: androidx.media3.common.Metadata) {
-            val player = mediaSession?.player ?: return
-            val item = player.currentMediaItem ?: return
-            if (!Radio.isRadio(item.mediaId)) return
-            val onAir = (0 until metadata.length()).firstNotNullOfOrNull { i ->
-                (metadata[i] as? androidx.media3.extractor.metadata.icy.IcyInfo)?.title?.trim()?.takeIf { it.isNotEmpty() }
-            } ?: return
-            if (item.mediaMetadata.artist?.toString() == onAir) return
-            // Same URI, so ExoPlayer updates the item in place without rebuffering.
-            player.replaceMediaItem(
-                player.currentMediaItemIndex,
-                item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setArtist(onAir).build()).build(),
-            )
-        }
-
         override fun onPlayerError(error: PlaybackException) {
             val item = mediaSession?.player?.currentMediaItem
             val external = item?.localConfiguration?.uri?.let(::externalStreamKeyOf) != null
@@ -1793,8 +1775,7 @@ class PlaybackService : MediaLibraryService() {
     private var listenUri: Uri? = null
 
     private fun startListen(song: Song?, playing: Boolean, uri: Uri? = null) {
-        // A radio station isn't a song: it stays out of history and scrobbles.
-        listenSong = song?.takeUnless { Radio.isRadio(it.videoId) }
+        listenSong = song
         listenUri = uri
         val generation = historyGeneration
         youtubeListen = listenSong?.let { com.opentune.data.history.YouTubeHistory.session(it.videoId) { historyGeneration == generation } }
@@ -1855,7 +1836,7 @@ class PlaybackService : MediaLibraryService() {
      * to come towards what was let play.
      */
     private fun learnFromListen(song: Song, heard: Long, length: Long?, uri: Uri?, startedAt: Long) {
-        if (Podcasts.isEpisode(song.videoId) || com.opentune.data.audiobooks.Audiobooks.isChapter(song.videoId)) return
+        if (com.opentune.data.audiobooks.Audiobooks.isChapter(song.videoId)) return
         val outcome = com.opentune.data.reco.ListeningSession.outcome(heard, length)
         val records = History.records.value
         val liked = LibraryStore.liked.value
@@ -1926,15 +1907,16 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** Keeps a podcast episode's place, or that of anything as long as one, so it resumes there. */
+    /** Keeps an audiobook chapter's place in it, or that of anything else as long as one, so it resumes there. */
     private fun saveEpisodePosition(player: Player) {
         val id = player.currentMediaItem?.mediaId ?: return
         val duration = player.duration.takeIf { it > 0 } ?: 0L
         if (com.opentune.data.audiobooks.Audiobooks.isChapter(id)) {
             val meta = player.currentMediaItem?.mediaMetadata
             com.opentune.data.audiobooks.Audiobooks.save(id, player.currentPosition, meta?.albumTitle?.toString().orEmpty(), meta?.artist?.toString().orEmpty())
-        } else if (Podcasts.isEpisode(id)) Podcasts.savePosition(id, player.currentPosition, duration)
-        else com.opentune.data.library.ResumePoints.save(id, player.currentPosition, duration)
+        } else {
+            com.opentune.data.library.ResumePoints.save(id, player.currentPosition, duration)
+        }
     }
 
     /** A track counts as played after 30 seconds, or half its length if shorter. */
@@ -2246,40 +2228,40 @@ class PlaybackService : MediaLibraryService() {
             // while the FLAC is still being verified; a verified FLAC then takes over,
             // so a lossy stream found first never keeps a lossless one from playing,
             // and a FLAC found first doesn't wait for JioSaavn at all.
-            val flac = if (Podcasts.isEpisode(id)) null else async {
+            val flac = async {
                 ExternalStreams.find(item.toSong(), duration, force = force,
                     beforePlayback = AppSettings.effectiveAudioQuality == com.opentune.data.settings.AudioQuality.MAX,
                     losslessOnly = true)
             }
             // A slow startup lookup can finish here without delaying audible playback.
-            val saavnSearch = if (!Podcasts.isEpisode(id) && externalStreamKeyOf(selectedUri(uri)) == null)
+            val saavnSearch = if (externalStreamKeyOf(selectedUri(uri)) == null)
                 async { ExternalStreams.findJioSaavn(item.toSong(), duration) } else null
-            val flacFirst = flac != null && saavnSearch != null && kotlinx.coroutines.selects.select {
+            val flacFirst = saavnSearch != null && kotlinx.coroutines.selects.select {
                 flac.onAwait { it != null }
                 saavnSearch.onAwait { false }
             }
             val saavn = if (flacFirst) { saavnSearch?.cancel(); null } else saavnSearch?.await()
             // Give a near-ready FLAC the short grace period already used on main.
             // YouTube continues playing; a later FLAC can still supersede silent JioSaavn preparation.
-            if (saavn != null && flac != null && !flac.isCompleted) kotlinx.coroutines.withTimeoutOrNull(SAAVN_HOLD_MS) { flac.join() }
+            if (saavn != null && !flac.isCompleted) kotlinx.coroutines.withTimeoutOrNull(SAAVN_HOLD_MS) { flac.join() }
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
-            if (player.currentMediaItem?.localConfiguration?.uri != uri) { flac?.cancel(); return@launch }
+            if (player.currentMediaItem?.localConfiguration?.uri != uri) { flac.cancel(); return@launch }
             // JioSaavn plays unless a FLAC is already here to play instead; a FLAC search that
             // finished with nothing is exactly when JioSaavn is wanted.
-            val flacReady = flac != null && flac.isCompleted && flac.getCompleted() != null
+            val flacReady = flac.isCompleted && flac.getCompleted() != null
             if (saavn != null && !saavn.lossless && ExternalStreams.allowed(false) && !flacReady) {
                 started()
                 val left = player.duration - player.currentPosition
-                if (player.duration > 0 && left < UPGRADE_MIN_REMAINING_MS) { flac?.cancel(); tell("Too close to the end of the song to switch"); return@launch }
+                if (player.duration > 0 && left < UPGRADE_MIN_REMAINING_MS) { flac.cancel(); tell("Too close to the end of the song to switch"); return@launch }
                 if (player.currentMediaItem?.localConfiguration?.uri == uri) swapToUpgrade(player, id, externalStreamUri(id, saavn.key),
-                    superseded = { flac != null && flac.isCompleted && !flac.isCancelled && flac.getCompleted() != null }, quiet = quiet)
+                    superseded = { flac.isCompleted && !flac.isCancelled && flac.getCompleted() != null }, quiet = quiet)
             }
-            var lossless = flac?.await()
+            var lossless = flac.await()
             // Came back empty only because add-ons erred (an HTTP 404 or 502, no answer):
             // those add-ons alone are asked again within seconds, the ones that answered
             // left be, and in the background, without "upgrading" coming back each time.
             var retries = 0
-            while (lossless == null && flac != null && retries < LOSSLESS_RETRY_MS.size && ExternalStreams.missWasTransient(id)) {
+            while (lossless == null && retries < LOSSLESS_RETRY_MS.size && ExternalStreams.missWasTransient(id)) {
                 val wait = LOSSLESS_RETRY_MS[retries++]
                 if (!asked) NerdStats.onUpgrade(null)
                 delay(wait)
@@ -2391,7 +2373,7 @@ class PlaybackService : MediaLibraryService() {
             val now = SystemClock.elapsedRealtime()
             if (id != song) { song = id; tries = 0; lastAt = now - GUARD_GAP_MS }
             if (!player.isPlaying || upgradeJob?.isActive == true || swappingTo != null || swapRamping || crossfade?.blending == true) continue
-            if (!isYouTubeId(id) || Podcasts.isEpisode(id)) continue
+            if (!isYouTubeId(id)) continue
             val raw = item.localConfiguration?.uri ?: continue
             if (raw.scheme == "file") continue
             // Video mode is a rendition the user picked: the guard leaves it
@@ -2488,7 +2470,7 @@ class PlaybackService : MediaLibraryService() {
             at = plan.sources,
         ) { song ->
             val uri = upcoming.firstOrNull { it.mediaId == song.videoId }?.localConfiguration?.uri
-            isYouTubeId(song.videoId) && !Podcasts.isEpisode(song.videoId) && uri?.scheme != "file"
+            isYouTubeId(song.videoId) && uri?.scheme != "file"
         }
         losslessAhead = wanted.filter { it.lossless }.mapTo(HashSet()) { it.id }
         aheadLookups.update(wanted, keep = player.currentMediaItem?.mediaId)
@@ -3186,8 +3168,6 @@ class PlaybackService : MediaLibraryService() {
             rendition != null -> rendition.provider
             uri?.let(::startupToken) != null -> "Loading audio…"
             LocalMusic.isLocal(item.mediaId) -> "Local file"
-            Radio.isRadio(item.mediaId) -> "Internet radio"
-            com.opentune.data.podcasts.PodcastFeeds.isFeedEpisode(item.mediaId) -> "Podcast feed"
             Subsonic.isSubsonic(item.mediaId) -> "Your music server"
             com.opentune.data.telegram.Telegram.isTelegram(item.mediaId) -> "Telegram"
             uri?.scheme == "file" -> downloaded?.source?.let { "$it · downloaded" } ?: "Downloaded file"
@@ -3651,8 +3631,7 @@ class PlaybackService : MediaLibraryService() {
         val seed = seedItem.mediaId
         // Radio is a YouTube feature; a local file has none. A song on your own
         // server carries on with more of the server's songs, picked at random.
-        if (LocalMusic.isLocal(seed) || Radio.isRadio(seed) || com.opentune.data.audiobooks.Audiobooks.isChapter(seed) ||
-            com.opentune.data.podcasts.PodcastFeeds.isFeedEpisode(seed)) return
+        if (LocalMusic.isLocal(seed) || com.opentune.data.audiobooks.Audiobooks.isChapter(seed)) return
         if (seed in exhaustedSeeds) return
         if (radioJob?.isActive == true && radioSeed == seed) return
 
@@ -3670,7 +3649,7 @@ class PlaybackService : MediaLibraryService() {
             val queue = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toSong() }
             // What the listener let play this session leads over what they skipped (see QueueEngine.seeds).
             val picked = if (Subsonic.isSubsonic(seed)) emptyList() else QueueEngine.seeds(queue, com.opentune.data.reco.ListeningSession.snapshot()) { s ->
-                isYouTubeId(s.videoId) && !Podcasts.isEpisode(s.videoId)
+                isYouTubeId(s.videoId)
             }
             val seeds = (if (picked.any { it.videoId == seed }) picked else listOf(seedItem.toSong()) + picked)
                 .distinctBy { it.videoId }.take(Autoplay.MAX_SEEDS)

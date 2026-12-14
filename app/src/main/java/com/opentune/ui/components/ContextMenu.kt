@@ -382,7 +382,6 @@ fun SongContextMenu(
             com.opentune.playback.AudioCache.remove(context, song.videoId)
         })
         if (actions != null) {
-            if (!local) add(MenuEntry("Start radio", ImageVector.vectorResource(AppIcons.Radio)) { actions.startRadio(song) })
             add(MenuEntry("Play next", ImageVector.vectorResource(AppIcons.PlaylistPlay)) { actions.playNext(song) })
             add(MenuEntry("Add to queue", ImageVector.vectorResource(AppIcons.QueueMusic)) { actions.addToQueue(song) })
             song.albumId?.let { id -> add(MenuEntry("Open album", ImageVector.vectorResource(AppIcons.Album)) { actions.openAlbum(id) }) }

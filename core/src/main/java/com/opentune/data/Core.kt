@@ -68,7 +68,6 @@ object Core {
         com.opentune.data.reco.SongTraitStore.init(app)
         com.opentune.data.reco.PlaylistListens.init(app)
         com.opentune.data.audiobooks.Audiobooks.init(app)
-        com.opentune.data.radio.Radio.init(app)
         if (phone) {
             com.opentune.data.addons.AddonRefreshWorker.schedule(app)
             com.opentune.data.releases.NewReleases.init(app)
@@ -81,7 +80,6 @@ object Core {
         app.deleteSharedPreferences("spotify")
         // The waveform seek bar is gone; drop the waveforms an earlier version saved.
         java.io.File(app.filesDir, "waveforms").takeIf { it.exists() }?.let { dir -> Thread { dir.deleteRecursively() }.start() }
-        com.opentune.data.podcasts.Podcasts.init(app)
         com.opentune.data.library.ResumePoints.init(app)
         com.opentune.data.innertube.VideoAvailability.init(app)
         AlbumCovers.init(app)

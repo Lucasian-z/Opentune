@@ -186,12 +186,10 @@ fun HomeScreen(
     val first = remember(state, hidden, hideExplicit) {
         (state as? UiState.Success<List<HomeShelf>>)?.data?.let { hidden.shelves(ContentFilter.shelves(it, hideExplicit)) }.orEmpty()
     }
-    // Podcasts turned off in Settings: YouTube Music's podcast rows are left off Home too (issue 65).
     val ui by AppSettings.ui.collectAsState()
-    val podcastsOn = ui.podcasts
-    val feed = remember(first, more, podcastsOn) {
-        val all = arrangeHomeShelves(withoutPodcasts(first + more, !podcastsOn))
-        all.copy(quickPicks = arrangeHomeShelves(withoutPodcasts(first, !podcastsOn)).quickPicks ?: all.quickPicks)
+    val feed = remember(first, more) {
+        val all = arrangeHomeShelves(first + more)
+        all.copy(quickPicks = arrangeHomeShelves(first).quickPicks ?: all.quickPicks)
     }
     // YouTube Music's own Speed dial when it sends one (signed in), else the songs
     // played most on this phone, with what's hidden or filtered left out.
@@ -500,7 +498,7 @@ fun HomeScreen(
                     }
                     id == "community" -> item(key = "featured-playlists") {
                         HomeShelfView(HomeShelf(runtime.title("featured-playlists", "From the community"), runtime.playlists.map {
-                            ShelfItem(it.title, "NepTune picks", it.artwork, null, it.browseId)
+                            ShelfItem(it.title, "Outro picks", it.artwork, null, it.browseId)
                         }), { item -> com.opentune.data.reco.HomeEngagement.record("community"); onItemClick(item) },
                             songRows = false, covers = covers, coverKey = "featured-playlists", action = {
                                 // Closed until a playlist is added that wasn't there now.
@@ -591,25 +589,6 @@ private fun Recents(songs: List<Song>, asGrid: Boolean, actions: SongActions, on
         }
     }
 }
-
-/**
- * [shelves] without podcasts when [drop]: a row named for podcasts or episodes goes, and so do
- * podcast shows (MPSP… pages) in any other row, a row left empty going with them.
- */
-internal fun withoutPodcasts(shelves: List<HomeShelf>, drop: Boolean): List<HomeShelf> {
-    if (!drop) return shelves
-    return shelves.mapNotNull { shelf ->
-        if (PODCAST_WORDS.containsMatchIn(shelf.title)) return@mapNotNull null
-        val items = shelf.items.filterNot { it.browseId?.startsWith("MPSP") == true }
-        when {
-            items.size == shelf.items.size -> shelf
-            items.isEmpty() -> null
-            else -> shelf.copy(items = items)
-        }
-    }
-}
-
-private val PODCAST_WORDS = Regex("podcast|episode", RegexOption.IGNORE_CASE)
 
 /** Songs-only shelves of four or more are laid out as quick picks. */
 private fun HomeShelf.isQuickPicks(): Boolean =

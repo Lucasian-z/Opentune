@@ -31,7 +31,7 @@ class LinksTest {
     }
 
     @Test fun pages() {
-        // A playlist may be a podcast show: YouTube says which, and the playlist page is the fallback.
+        // A playlist: YouTube says what it is, and the playlist page is the fallback.
         assertEquals(
             LinkTarget.Resolve("https://music.youtube.com/playlist?list=PL123", LinkTarget.Browse("VLPL123")),
             Links.parse("https://music.youtube.com/playlist?list=PL123"),

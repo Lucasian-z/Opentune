@@ -788,7 +788,7 @@ internal fun glyphPath(icon: ImageVector): androidx.compose.ui.graphics.Path {
 internal enum class Shelf(val label: String) { LIKED("Liked songs"), PLAYLISTS("Playlists"), SERVER("Your server"), RECENT("Recently played") }
 
 /**
- * An album, playlist or podcast: the head (its cover large, what it is, who made it, the year
+ * An album or playlist: the head (its cover large, what it is, who made it, the year
  * and how long it runs), then its tracks, every page of a long playlist as it comes. A playlist
  * the signed-in account owns says who can see it, and can be renamed, made private, unlisted or
  * public, have songs taken out, and be deleted ([onBack] leaves it then), as on the phone.
@@ -807,10 +807,9 @@ internal fun CollectionPage(item: ShelfItem, onBack: () -> Unit = {}) {
     val songs = listing?.songs
     val owned = listing?.owned == true
     val privacy = listing?.privacy
-    val kinds = setOf("Album", "Single", "EP", "Playlist", "Podcast") + com.opentune.data.model.PlaylistPrivacy.entries.map { it.label }
+    val kinds = setOf("Album", "Single", "EP", "Playlist") + com.opentune.data.model.PlaylistPrivacy.entries.map { it.label }
     val album = id.startsWith("MPRE") || id.startsWith("OLAK")
     val kind = when {
-        id.startsWith("MPSP") -> "Podcast"
         id == "FEmusic_history" -> "History"
         album -> item.subtitle.substringBefore(" • ").takeIf { it in setOf("Album", "Single", "EP") } ?: "Album"
         else -> "Playlist"
@@ -890,7 +889,7 @@ internal fun CollectionPage(item: ShelfItem, onBack: () -> Unit = {}) {
     }
 }
 
-/** The YouTube Music address of an album, playlist or podcast, to share. */
+/** The YouTube Music address of an album or playlist, to share. */
 internal fun linkOf(browseId: String): String? = when {
     browseId.isBlank() -> null
     browseId.startsWith("VL") -> "https://music.youtube.com/playlist?list=${browseId.removePrefix("VL")}"

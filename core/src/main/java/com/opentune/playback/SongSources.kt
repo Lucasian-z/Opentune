@@ -57,11 +57,10 @@ internal class SongSources(context: Context) {
         .setCacheKeyFactory { spec -> cacheKeyOf(spec.uri) ?: spec.key ?: spec.uri.toString() }
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
-    // Files, content:// and direct http (a song on your own server, a station, an audiobook,
-    // a podcast episode from its feed) go straight to the platform source, its http side on the
-    // app's one OkHttp client. Named as the app: some podcast hosts (Buzzsprout among them)
-    // refuse OkHttp's own "okhttp/…" agent, so their episodes wouldn't play. A request that
-    // brings its own User-Agent keeps it.
+    // Files, content:// and direct http (a song on your own server, an audiobook chapter) go
+    // straight to the platform source, its http side on the app's one OkHttp client. Named as
+    // the app: some stream hosts refuse OkHttp's own "okhttp/…" agent, so their files wouldn't
+    // play. A request that brings its own User-Agent keeps it.
     // Songs from Telegram stream through TDLib (see TelegramDataSource), in front of the rest.
     val direct: DataSource.Factory = TelegramRoutingDataSource.Factory(
         TelegramDataSource.Factory(),
@@ -169,5 +168,5 @@ internal class SchemeRoutingDataSource(
     }
 }
 
-/** The agent direct streams are fetched with: the app's name, as podcast and radio hosts expect. */
-internal const val DIRECT_AGENT = "NepTune/1.0 (Android; podcast and radio player)"
+/** The agent direct streams are fetched with: the app's name, as stream hosts expect. */
+internal const val DIRECT_AGENT = "Outro/1.0 (Android; music player)"

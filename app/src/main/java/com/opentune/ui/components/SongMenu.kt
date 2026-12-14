@@ -85,7 +85,6 @@ import com.opentune.ui.theme.AppIcons
 class SongMenuActions(
     val playNext: (Song) -> Unit,
     val addToQueue: (Song) -> Unit,
-    val startRadio: (Song) -> Unit,
     val openAlbum: (String) -> Unit,
     val openArtist: (String) -> Unit,
     /** Marks a song as disliked; the player skips it if it's playing, and drops its queued copies. */
@@ -267,7 +266,6 @@ fun SongMenuSheet(
                 MenuRow(ImageVector.vectorResource(AppIcons.PlaylistPlay), "Play next") { actions.playNext(song); close() }
                 MenuRow(ImageVector.vectorResource(AppIcons.QueueMusic), "Add to queue") { actions.addToQueue(song); close() }
                 keepIn?.let { p -> MenuRow(ImageVector.vectorResource(AppIcons.PlaylistAdd), "Keep in playlist") { close(); actions.keepInPlaylist(song, p.id) } }
-                if (!local) MenuRow(ImageVector.vectorResource(AppIcons.Radio), "Start radio") { actions.startRadio(song); close() }
                 when {
                     actions.viewArtist != null && !local -> MenuRow(ImageVector.vectorResource(AppIcons.Person), "View artist") { close(); actions.viewArtist.invoke(song) }
                     song.artistId != null -> MenuRow(ImageVector.vectorResource(AppIcons.Person), "View artist") { close(); actions.openArtist(song.artistId!!) }
@@ -295,7 +293,7 @@ fun SongMenuSheet(
             }
             if (actions != null) MenuRow(ImageVector.vectorResource(AppIcons.ThumbDownOffAlt), "Not for me (dislike)") { close(); actions.dislike(song) }
             // Only suggestions are affected: the song still plays when picked, and stays in playlists.
-            if (actions != null && !com.opentune.data.radio.Radio.isRadio(song.videoId)) {
+            if (actions != null) {
                 if (hidden.hidesSong(song.videoId)) {
                     MenuRow(ImageVector.vectorResource(AppIcons.Visibility), "Suggest this song again") { LibraryStore.unhideSong(song.videoId); close() }
                 } else {

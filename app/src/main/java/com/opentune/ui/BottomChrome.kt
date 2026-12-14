@@ -117,8 +117,8 @@ private val MINI_ROW = 56.dp
 private val CAPSULE_WIDTH = 124.dp
 private val CAPSULE_INSET = 4.dp
 
-/** At this many tabs or fewer (Explore moved into Search), the tabs' icons and names are a size up. */
-private const val ROOMY_TABS = 3
+/** At this many tabs or fewer, the tabs' icons and names are a size up. */
+private const val ROOMY_TABS = 4
 
 /** Between the now-playing card and the dock, and between the dock and Search. */
 private val CARD_GAP = 8.dp
@@ -140,7 +140,8 @@ internal val DOCK_INSET = 6.dp
  * zero-width measure as the phone unlocks) can't give the tabs a negative width, which the
  * layout refuses by throwing, taking the app and the music with it.
  */
-internal fun dockWidth(width: Dp): Dp = maxOf(DOCK_INSET * 2, width - CHROME_TAB_HEIGHT - SEARCH_GAP)
+internal fun dockWidth(width: Dp, withSearch: Boolean = true): Dp =
+    maxOf(DOCK_INSET * 2, width - if (withSearch) CHROME_TAB_HEIGHT + SEARCH_GAP else 0.dp)
 
 /**
  * Tucks the dock away while content scrolls down and brings it back when it
@@ -233,6 +234,8 @@ fun BottomChrome(
     searchSelected: Boolean,
     onSearch: () -> Unit,
     onSearchLongPress: () -> Unit = {},
+    /** Search is one of [tabs] (Outro's four), so there's no separate Search button beside the dock. */
+    searchAsTab: Boolean = false,
     mini: (@Composable (inline: Boolean, modifier: Modifier) -> Unit)?,
     modifier: Modifier = Modifier,
     motion: DockMotion = DockMotion.MINIMIZE,
@@ -260,6 +263,7 @@ fun BottomChrome(
         searchSelected,
         onSearch,
         onSearchLongPress,
+        searchAsTab,
         mini,
         if (reduceMotion) DockLens.GLIDE else lens,
         { awayProgress.value },
@@ -303,6 +307,8 @@ private class ChromeContent(
     val searchSelected: Boolean,
     val onSearch: () -> Unit,
     val onSearchLongPress: () -> Unit,
+    /** Search sits in the dock as a tab; nothing is drawn beside it. */
+    val searchAsTab: Boolean,
     val mini: (@Composable (inline: Boolean, modifier: Modifier) -> Unit)?,
     val lens: DockLens,
     /** How far the dock and Search have slid away, 0 to 1; see [BottomChrome]. */
@@ -390,20 +396,22 @@ private fun MinimizeChrome(
         .fillMaxWidth()
         .padding(horizontal = 12.dp)) {
         val width = maxWidth
-        val fullDock = dockWidth(width)
+        val fullDock = dockWidth(width, withSearch = !c.searchAsTab)
         val openHeight =
             if (c.mini != null) CHROME_MINI_HEIGHT + CARD_GAP + CHROME_TAB_HEIGHT else CHROME_TAB_HEIGHT
         Box(Modifier
             .fillMaxWidth()
             .chromeHeight(progress, openHeight, MINI_ROW, c.away, openHeight - CHROME_TAB_HEIGHT - CARD_GAP)) {
             val row = { t: Float -> lerp(CHROME_TAB_HEIGHT, MINI_ROW, t) }
+            // With Search in the dock there's no button at the far end, so the card runs to the edge.
+            val endRoom = if (c.searchAsTab) 0.dp else MINI_ROW + SEARCH_GAP
             c.mini?.invoke(
                 false,
                 Modifier.placed(
                     progress,
                     x = { t -> lerp(0.dp, MINI_ROW + SEARCH_GAP, t) },
                     bottom = { t -> lerp(CHROME_TAB_HEIGHT + CARD_GAP, 0.dp, t) },
-                    w = { t -> lerp(width, width - (MINI_ROW + SEARCH_GAP) * 2, t) },
+                    w = { t -> lerp(width, width - (MINI_ROW + SEARCH_GAP) - endRoom, t) },
                     h = { t -> lerp(CHROME_MINI_HEIGHT, MINI_ROW, t) },
                     away = c.away,
                     awayDrop = CHROME_TAB_HEIGHT + CARD_GAP,
@@ -422,7 +430,7 @@ private fun MinimizeChrome(
                     awayDrop = c.drop
                 ),
             )
-            SearchOrb(
+            if (!c.searchAsTab) SearchOrb(
                 c.searchSelected,
                 Modifier.placed(
                     progress,
@@ -468,7 +476,7 @@ private fun CapsuleChrome(
         .fillMaxWidth()
         .padding(horizontal = 12.dp)) {
         val width = maxWidth
-        val fullDock = dockWidth(width)
+        val fullDock = dockWidth(width, withSearch = !c.searchAsTab)
         val openHeight =
             if (c.mini != null) CHROME_MINI_HEIGHT + CARD_GAP + CHROME_TAB_HEIGHT else CHROME_TAB_HEIGHT
         val left = (width - CAPSULE_WIDTH) / 2
@@ -519,7 +527,7 @@ private fun CapsuleChrome(
                     }
                 }
                 // Search keeps to the closing edge, shrinking and fading.
-                if (searchShown) {
+                if (searchShown && !c.searchAsTab) {
                     val orb = { t: Float -> lerp(CHROME_TAB_HEIGHT, CHROME_TAB_HEIGHT * 0.6f, t) }
                     SearchOrb(
                         c.searchSelected,
@@ -558,22 +566,24 @@ private fun CapsuleChrome(
                 ),
             )
             if (mini == null) {
-                // Nothing playing: Search itself settles into the capsule's end.
-                val orb = { t: Float -> lerp(CHROME_TAB_HEIGHT, end, t) }
-                SearchOrb(
-                    c.searchSelected,
-                    Modifier.placed(
-                        progress,
-                        x = { t -> lerp(width - CHROME_TAB_HEIGHT, endX, t) },
-                        bottom = { t -> lerp(0.dp, CAPSULE_INSET, t) },
-                        w = orb,
-                        h = orb,
-                        away = c.away,
-                        awayDrop = c.drop
-                    ),
-                    onClick = onSearch,
-                    onLongPress = { c.onSearchLongPress() },
-                )
+                // Nothing playing: Search itself settles into the capsule's end (when it isn't a tab).
+                if (!c.searchAsTab) {
+                    val orb = { t: Float -> lerp(CHROME_TAB_HEIGHT, end, t) }
+                    SearchOrb(
+                        c.searchSelected,
+                        Modifier.placed(
+                            progress,
+                            x = { t -> lerp(width - CHROME_TAB_HEIGHT, endX, t) },
+                            bottom = { t -> lerp(0.dp, CAPSULE_INSET, t) },
+                            w = orb,
+                            h = orb,
+                            away = c.away,
+                            awayDrop = c.drop
+                        ),
+                        onClick = onSearch,
+                        onLongPress = { c.onSearchLongPress() },
+                    )
+                }
             } else if (coverShown) {
                 mini(
                     true,
@@ -659,7 +669,7 @@ private fun SinkChrome(
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                         DockPill(
                             c,
-                            dockWidth(width),
+                            dockWidth(width, withSearch = !c.searchAsTab),
                             inline,
                             { 0f },
                             anchor = MINI_ROW / 2,
@@ -667,15 +677,17 @@ private fun SinkChrome(
                                 .weight(1f)
                                 .fillMaxHeight()
                         )
-                        Spacer(Modifier.width(SEARCH_GAP))
-                        SearchOrb(
-                            c.searchSelected,
-                            onClick = {
-                                if (!c.searchSelected) haptics.tick()
-                                c.onSearch()
-                            },
-                            onLongPress = { haptics.tick(); c.onSearchLongPress() },
-                        )
+                        if (!c.searchAsTab) {
+                            Spacer(Modifier.width(SEARCH_GAP))
+                            SearchOrb(
+                                c.searchSelected,
+                                onClick = {
+                                    if (!c.searchSelected) haptics.tick()
+                                    c.onSearch()
+                                },
+                                onLongPress = { haptics.tick(); c.onSearchLongPress() },
+                            )
+                        }
                     }
                 }
             }

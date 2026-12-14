@@ -30,9 +30,6 @@ import com.opentune.data.lyrics.Lyrics
 import com.opentune.data.model.MoodGenre
 import com.opentune.data.model.ShelfItem
 import com.opentune.data.model.Song
-import com.opentune.data.podcasts.PodcastEpisode
-import com.opentune.data.podcasts.PodcastShow
-import com.opentune.data.radio.Radio
 import com.opentune.data.settings.AppSettings
 import com.opentune.data.settings.SoundSettings
 import com.opentune.data.settings.ThemeSettings
@@ -46,9 +43,6 @@ import com.opentune.ui.explore.ExploreBoard
 import com.opentune.ui.player.PlayerActions
 import com.opentune.ui.player.PlayerLayout
 import com.opentune.ui.player.PlayerUiState
-import com.opentune.ui.podcasts.EpisodeRow
-import com.opentune.ui.podcasts.ShowRow
-import com.opentune.ui.radio.StationRow
 import com.opentune.ui.theme.OpenTuneTheme
 import com.opentune.ui.together.RoomView
 import java.io.File
@@ -210,18 +204,6 @@ class ReadmeScreenshotTest {
         shoot("explore") { ExploreBoard(canvas, PaddingValues(), null, {}, {}, {}) }
     }
 
-    @Test fun radio() {
-        val body = javaClass.classLoader!!.getResource("radio-browser-nearby.json")!!.readText()
-        val found = Radio.parseNearby(body, 28.61, 77.21)
-        shoot("radio") {
-            Column {
-                com.opentune.ui.components.PageHeader("Radio", onBack = {})
-                SectionHeader("Live near you", subtitle = "${found.size} stations within 36 km")
-                found.take(7).forEach { StationRow(it.station, false, {}, details = it.station.nearbyDetails(it.distanceKm)) }
-            }
-        }
-    }
-
     @Test fun together() {
         val room = Together.Room(
             code = RoomCode.parse("K7QX-M2PA-9DTE")!!, hosting = true, myName = "Asha", phase = Together.Phase.Live, relays = 6,
@@ -234,24 +216,6 @@ class ReadmeScreenshotTest {
             ),
         )
         shoot("together") { RoomView(room, onBack = {}) }
-    }
-
-    @Test fun podcasts() {
-        val actions = SongActions(null, false, { _, _, _, _ -> }, {}, {})
-        val show = PodcastShow("MPSPexploder", "Song Exploder", "Hrishikesh Hirway", cover("exploder"))
-        val episodes = listOf(
-            "Olivia Rodrigo - The Cure" to "26 min", "Natalie Merchant - Sister Tilly" to "25 min", "Paula Cole - I Don't Want to Wait" to "29 min",
-            "Charli XCX - Camera" to "23 min", "Mitski - Your Best American Girl" to "15 min",
-        ).mapIndexed { i, (t, d) -> PodcastEpisode("ep$i", t, "Song Exploder", "MPSPexploder", cover("exploder"), published = listOf("Sep 23", "Sep 16", "Sep 9", "Aug 19", "Aug 5")[i], durationText = d) }
-        shoot("podcasts") {
-            Column {
-                com.opentune.ui.components.PageHeader("Podcasts", onBack = {})
-                SectionHeader("Your shows")
-                ShowRow(show) {}
-                SectionHeader("Latest episodes")
-                episodes.forEach { EpisodeRow(it, actions, showShow = true, onOpenShow = {}) {} }
-            }
-        }
     }
 
     @Test fun library() {

@@ -2,7 +2,6 @@ package com.opentune.data.together
 
 import com.opentune.data.DebugLog as Log
 import com.opentune.data.model.Song
-import com.opentune.data.radio.Radio
 import com.opentune.data.together.Together.ChatLine
 import com.opentune.data.together.Together.Control
 import com.opentune.data.together.Together.Phase
@@ -404,7 +403,6 @@ internal class RoomSession(
                 members[from]?.lastSeen = now
                 if (msg.action == "add" || (msg.action == "now" && !open)) {
                     val t = msg.track ?: return
-                    t.station?.let(Radio::played)
                     p.addToQueue(t.toSong())
                     addChat(ChatLine("", com.opentune.i18n.Tr.f("{0} added {1}", who, t.title), system = true))
                     return
@@ -412,7 +410,6 @@ internal class RoomSession(
                 if (msg.action == "now") {
                     // Guests may control playback: their pick starts for everyone.
                     val t = msg.track ?: return
-                    t.station?.let(Radio::played)
                     p.playNow(t.toSong())
                     addChat(ChatLine("", com.opentune.i18n.Tr.f("{0} played {1}", who, t.title), system = true))
                     return
@@ -575,8 +572,6 @@ internal class RoomSession(
         val current = p.currentSong.value?.videoId
         if (current != track.id) {
             if (!fresh && now < settleUntil) return
-            track.station?.let(Radio::played)
-            s.next.forEach { t -> t.station?.let(Radio::played) }
             setRate(1f)
             val start = if (s.playing) target + seekLead else target
             val index = p.queue.value.indexOfFirst { it.videoId == track.id }

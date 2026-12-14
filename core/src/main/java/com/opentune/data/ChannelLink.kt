@@ -6,8 +6,7 @@ import java.util.Locale
 /**
  * Channel links as people share them: `youtube.com/@name`, `/c/name`, `/user/name`, with or
  * without a tab after the name (`/podcasts`, `/videos`) or tracking after a "?". A small
- * podcast that search doesn't surface can be reached by pasting its channel's link, or just
- * its `@handle`.
+ * channel that search doesn't surface can be reached by pasting its link, or just its `@handle`.
  */
 object ChannelLink {
     private val HOSTS = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "m.music.youtube.com")

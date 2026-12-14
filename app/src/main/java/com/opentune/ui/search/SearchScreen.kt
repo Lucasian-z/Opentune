@@ -176,7 +176,7 @@ fun SearchScreen(
     val searching = explore == null || focused || sourcesFocused || query.isNotEmpty()
 
     // A pasted link, or an @handle: opened as a shared link would be, not searched for. Search
-    // finds big channels; a small podcast is reached by its channel's link.
+    // finds big channels; a small one is reached by its channel's link.
     val link = remember(query) { pastedLink(query) }
 
     fun submit(q: String) {
@@ -309,7 +309,7 @@ private fun OpenLinkRow(target: com.opentune.ui.LinkTarget, text: String, onOpen
     val (title, detail) = when {
         channel != null -> "Open this channel" to channel.substringAfterLast('/')
         target is com.opentune.ui.LinkTarget.Song -> "Play this song" to "From the link"
-        target is com.opentune.ui.LinkTarget.Resolve || target is com.opentune.ui.LinkTarget.Browse -> "Open this page" to "A playlist, podcast, album or channel"
+        target is com.opentune.ui.LinkTarget.Resolve || target is com.opentune.ui.LinkTarget.Browse -> "Open this page" to "A playlist, album or channel"
         target is com.opentune.ui.LinkTarget.Elsewhere -> "Find this song" to "From another music service"
         target is com.opentune.ui.LinkTarget.SpotifyImport -> "Bring this over from Spotify" to "Opens the import"
         target is com.opentune.ui.LinkTarget.Together -> "Join this room" to "Listen together"

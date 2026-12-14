@@ -10,7 +10,6 @@ import com.opentune.data.Http
 import com.opentune.data.download.Downloads
 import com.opentune.data.innertube.StreamResolver
 import com.opentune.data.local.LocalMusic
-import com.opentune.data.radio.Radio
 import com.opentune.data.subsonic.Subsonic
 import com.opentune.playback.toSong
 import com.opentune.playback.trackUri
@@ -165,16 +164,8 @@ object Cast {
         fun media(url: String, type: String, live: Boolean = false) =
             CastMedia(id, url, type, song.title, song.artist, song.albumName, image, duration, live)
 
-        if (Radio.isRadio(id)) {
-            val url = Radio.streamUrl(id) ?: return@withContext null
-            val hls = Radio.station(id)?.hls == true
-            return@withContext media(url, if (hls) "application/x-mpegurl" else "audio/mpeg", live = true)
-        }
         if (com.opentune.data.audiobooks.Audiobooks.isChapter(id)) {
             return@withContext media(com.opentune.data.audiobooks.Audiobooks.urlOf(id), "audio/mpeg")
-        }
-        if (com.opentune.data.podcasts.PodcastFeeds.isFeedEpisode(id)) {
-            return@withContext media(com.opentune.data.podcasts.PodcastFeeds.urlOf(id), "audio/mpeg")
         }
         // Telegram songs stream through TDLib on the phone, which a cast device can't reach.
         if (com.opentune.data.telegram.Telegram.isTelegram(id)) return@withContext null
@@ -208,7 +199,7 @@ object Cast {
     /** Looks up [item]'s stream ahead of time, when it's a YouTube song, so casting it starts at once. */
     suspend fun warm(item: MediaItem) = withContext(Dispatchers.IO) {
         val id = item.mediaId
-        if (Radio.isRadio(id) || LocalMusic.isLocal(id) || Subsonic.isSubsonic(id) || com.opentune.data.telegram.Telegram.isTelegram(id) || Downloads.fileFor(id) != null) return@withContext
+        if (LocalMusic.isLocal(id) || Subsonic.isSubsonic(id) || com.opentune.data.telegram.Telegram.isTelegram(id) || Downloads.fileFor(id) != null) return@withContext
         runCatching { youtube(id, fresh = false) }
         Unit
     }

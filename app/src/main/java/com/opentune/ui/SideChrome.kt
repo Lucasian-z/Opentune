@@ -86,6 +86,8 @@ fun NavRail(
     onSelect: (Int) -> Unit,
     searchSelected: Boolean,
     onSearch: () -> Unit,
+    /** A Search button above the rail; off when Search is one of [tabs]. */
+    showSearch: Boolean = true,
     modifier: Modifier = Modifier,
     lens: DockLens = DockLens.STRETCH,
     reduceMotion: Boolean = false,
@@ -105,7 +107,7 @@ fun NavRail(
         val slot = (room / tabs.size).coerceIn(RAIL_SLOT_MIN, RAIL_SLOT)
         val named = slot >= RAIL_SLOT_NAMED
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(RAIL_GAP)) {
-            SearchOrb(searchSelected) {
+            if (showSearch) SearchOrb(searchSelected) {
                 if (!searchSelected) haptics.tick()
                 onSearch()
             }

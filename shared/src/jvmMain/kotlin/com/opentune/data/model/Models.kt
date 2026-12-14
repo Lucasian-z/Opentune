@@ -398,7 +398,7 @@ data class MoodGenre(
 /**
  * The signed-in library, as YouTube Music splits it: the auto-generated Liked
  * Music playlist, the tracks explicitly added to the library, and a shelf per
- * saved collection (playlists, albums, artists, subscriptions, podcasts).
+ * saved collection (playlists, albums, artists, subscriptions).
  */
 data class LibraryPage(
     val likedSongs: List<Song>,

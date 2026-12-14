@@ -16,10 +16,8 @@ import kotlinx.serialization.json.Json
 
 /**
  * Where you stopped in anything much longer than a song: a mix, a talk, a
- * full album in one video, a podcast episode played from outside the
- * podcasts pages. It plays on from there next time, and lists show how far
- * in it is. Podcast episodes started from their own pages keep their place
- * in [com.opentune.data.podcasts.Podcasts] instead.
+ * full album in one video. It plays on from there next time, and lists show
+ * how far in it is.
  */
 object ResumePoints {
     private const val TAG = "ResumePoints"

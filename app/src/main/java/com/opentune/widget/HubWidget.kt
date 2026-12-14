@@ -62,7 +62,6 @@ internal object HubWidgets {
     enum class Tab(val label: Int, val heading: Int) {
         HOME(R.string.widget_hub_home, R.string.widget_hub_recent),
         LIBRARY(R.string.widget_hub_library, R.string.widget_hub_liked),
-        RADIO(R.string.widget_hub_radio, R.string.widget_hub_for_you),
     }
 
     /** One row: what it says, its cover (or an icon instead), and what a tap does. */
@@ -85,7 +84,6 @@ internal object HubWidgets {
     private val TABS = listOf(
         Triple(R.id.widget_tab_0, R.id.widget_tab_0_icon, R.id.widget_tab_0_label),
         Triple(R.id.widget_tab_1, R.id.widget_tab_1_icon, R.id.widget_tab_1_label),
-        Triple(R.id.widget_tab_2, R.id.widget_tab_2_icon, R.id.widget_tab_2_label),
     )
 
     private class Ids(val row: Int, val cover: Int, val title: Int, val subtitle: Int)
@@ -207,11 +205,6 @@ internal object HubWidgets {
                 R.drawable.symbol_shuffle_rounded, Tap.ShuffleLiked)) +
                 liked.take(ROWS.size - 1).map { Row(it.title, it.artist, it.thumbnailUrl, null, Tap.Songs(listOf(it.toSong()))) }
         }
-        // A radio for each of the artists played lately, from the last song of theirs played.
-        Tab.RADIO -> History.records.value.asSequence().filter { it.artist.isNotBlank() }.distinctBy { it.artist.lowercase() }.take(ROWS.size).map {
-            Row(context.getString(R.string.widget_hub_artist_radio, it.artist), context.getString(R.string.widget_hub_radio_from, it.title),
-                it.thumbnailUrl, R.drawable.symbol_radio_rounded, Tap.Songs(listOf(it.toSong())))
-        }.toList()
     }
 
     /**

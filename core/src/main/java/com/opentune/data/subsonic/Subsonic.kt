@@ -58,7 +58,7 @@ object Subsonic {
     private const val COVER_PREFIX = "subsonic://cover/"
     private const val TAG = "Subsonic"
     private const val API_VERSION = "1.16.1"
-    private const val CLIENT = "NepTune"
+    private const val CLIENT = "Outro"
 
     data class Server(val url: String, val user: String, val token: String, val salt: String, val type: String?)
 
@@ -164,6 +164,12 @@ object Subsonic {
     suspend fun playlist(id: String): Pair<Playlist, List<Song>> {
         val p = get("getPlaylist", "id" to id)["playlist"].obj()
         return playlist(p) to p["entry"].list().map(::song)
+    }
+
+    /** What's starred on the server: the albums, artists and songs kept as favourites there. */
+    suspend fun starred(): Results {
+        val r = get("getStarred2")["starred2"].obj()
+        return Results(r["artist"].list().map(::artist), r["album"].list().map(::album), r["song"].list().map(::song))
     }
 
     suspend fun search(query: String): Results {

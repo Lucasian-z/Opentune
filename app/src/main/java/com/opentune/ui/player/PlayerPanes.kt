@@ -383,11 +383,10 @@ internal fun queueDragMove(started: List<Int>, from: Int, to: Int, upNext: List<
 }
 
 /**
- * Whether a song in the queue can go into a playlist: a radio station, a podcast episode or an
- * audiobook chapter can't. Songs on this phone or your own server can, in a playlist here.
+ * Whether a song in the queue can go into a playlist: an audiobook chapter can't. Songs on this
+ * phone or your own server can, in a playlist here.
  */
-internal fun keepsInPlaylist(id: String): Boolean =
-    !id.startsWith("pod:") && !id.startsWith("book:") && !com.opentune.data.radio.Radio.isRadio(id)
+internal fun keepsInPlaylist(id: String): Boolean = !id.startsWith("book:")
 
 /**
  * The queue's ⋯ menu: save the song playing and everything after it as a playlist, or clear Up

@@ -94,10 +94,10 @@ jobs:
           fi
           base="https://justshivv.github.io/Opentune"
           jq --arg base "$base" '
-            (.assets | map(select(.name == "NepTune-iOS.ipa")) + map(select(.name == "OpenTune-iOS.ipa")) | first) as $ipa
+            (.assets | map(select(.name == "Outro-iOS.ipa")) + map(select(.name == "OpenTune-iOS.ipa")) | first) as $ipa
             | if $ipa == null then empty else
             {
-              name: "NepTune",
+              name: "Outro",
               identifier: "io.github.justshivv.opentune",
               subtitle: "A free music player",
               sourceURL: ($base + "/ios/source.json"),
@@ -105,7 +105,7 @@ jobs:
               iconURL: ($base + "/ios/icon.png"),
               tintColor: "FF8A65",
               apps: [{
-                name: "NepTune",
+                name: "Outro",
                 bundleIdentifier: "com.opentune.ios",
                 developerName: "justshivv",
                 subtitle: "Every song. No ads. No account.",

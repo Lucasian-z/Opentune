@@ -1,7 +1,6 @@
 package com.opentune.data.together
 
 import com.opentune.data.model.Song
-import com.opentune.data.radio.Radio
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -34,10 +33,6 @@ class RoomTest {
     @Test fun onlySongsOtherPhonesCanPlayAreShared() {
         assertEquals("dQw4w9WgXcQ", Track.of(song)?.id)
         assertNull(Track.of(song.copy(videoId = "local:42")))
-        val station = Radio.addCustom("My FM 93.5", "https://stream.example.com/live")
-        val t = Track.of(Song(station.id, station.name, "Live radio", null))
-        assertEquals("https://stream.example.com/live", t?.station?.streamUrl)
-        Radio.setFavourite(station, false)
     }
 
     @Test fun guestsAimForWhereTheHostIsNow() {

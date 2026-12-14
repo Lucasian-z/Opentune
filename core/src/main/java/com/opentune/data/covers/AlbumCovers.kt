@@ -56,7 +56,7 @@ object AlbumCovers {
     /** Release kinds whose cover isn't the song's own album's. */
     private val SKIPPED_TYPES = setOf("Compilation", "DJ-mix", "Live", "Remix", "Mixtape/Street", "Demo")
     private const val LOCAL_ART = "content://media/external/audio/albumart"
-    private val USER_AGENT = "NepTune/${BuildConfig.VERSION_NAME} ( https://github.com/justshivv/Opentune )"
+    private val USER_AGENT = "Outro/${BuildConfig.VERSION_NAME} ( https://github.com/justshivv/Opentune )"
 
     private val json = Json { ignoreUnknownKeys = true }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -81,23 +81,16 @@ object AlbumCovers {
         }
     }
 
-    /**
-     * Whether [song] is a track a catalogue could have a cover for: anything
-     * but a radio station. A local file's album-art address is checked in
-     * [coverFor] (MediaStore gives one even when the file has no art).
-     */
-    fun wants(song: Song): Boolean = !com.opentune.data.radio.Radio.isRadio(song.videoId)
-
     private fun keyOf(song: Song): String {
         val cleaned = TrackNameCleaner.clean(song.title, song.artist)
         return listOf(primaryArtist(cleaned.artist), cleaned.title, song.albumName.orEmpty()).joinToString("|") { it.lowercase(Locale.ROOT) }
     }
 
     /** Whether [song] was looked up and every catalogue answered (a cover or a firm "none"). */
-    fun answered(song: Song): Boolean = wants(song) && cache.containsKey(keyOf(song))
+    fun answered(song: Song): Boolean = cache.containsKey(keyOf(song))
 
     /** A previously resolved cover, ready before the player displays anything. */
-    fun cached(song: Song): String? = if (wants(song)) cache[keyOf(song)]?.ifEmpty { null } else null
+    fun cached(song: Song): String? = cache[keyOf(song)]?.ifEmpty { null }
 
     /** A local file's album art, if the phone actually has an image for it. */
     private suspend fun hasLocalArt(uri: String): Boolean = withContext(Dispatchers.IO) {
@@ -111,7 +104,7 @@ object AlbumCovers {
      * player's exact length; Apple and Deezer are only asked with it.
      */
     suspend fun coverFor(song: Song, durationMs: Long = 0): String? {
-        if (!wants(song) || song.artist.isBlank() || song.title.isBlank()) return null
+        if (song.artist.isBlank() || song.title.isBlank()) return null
         song.thumbnailUrl?.let { if (it.startsWith(LOCAL_ART) && hasLocalArt(it)) return null }
         // A song from a picked folder only has a thumbnail when its file carries its own cover.
         if (com.opentune.data.local.MusicFolder.isFolderSong(song.videoId) && song.thumbnailUrl != null) return null

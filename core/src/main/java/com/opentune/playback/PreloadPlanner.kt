@@ -16,7 +16,6 @@ import com.opentune.data.lossless.SaavnMatches
 import com.opentune.data.lyrics.LyricsRepository
 import com.opentune.data.model.Song
 import com.opentune.data.model.durationMillis
-import com.opentune.data.podcasts.Podcasts
 import com.opentune.data.settings.AppSettings
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
@@ -190,7 +189,7 @@ object PreloadPlanner {
             pressJob?.cancel()
             // Called on the main thread, from a touch: the checks that read files go with the rest.
             pressJob = scope.launch {
-                if (Podcasts.isEpisode(id) || Downloads.fileFor(id) != null) return@launch
+                if (Downloads.fileFor(id) != null) return@launch
                 val records = History.records.value
                 val liked = LibraryStore.liked.value
                 val history = PreloadHistory.of(records, liked) { liked.mapTo(HashSet()) { it.videoId } }
@@ -221,7 +220,7 @@ object PreloadPlanner {
                 }
         }
         val eligible = candidates.filter { (s, _) ->
-            isYouTubeId(s.videoId) && !Podcasts.isEpisode(s.videoId) && s.videoId !in queued &&
+            isYouTubeId(s.videoId) && s.videoId !in queued &&
                     Downloads.fileFor(s.videoId) == null && readied.due(s.videoId)
         }
         val wants = PreloadSteps.offQueue(eligible, unmetered)

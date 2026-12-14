@@ -20,8 +20,12 @@ android {
         applicationId = "com.opentune"
         minSdk = 26
         targetSdk = 36
-        versionCode = 48
-        versionName = "1.2.0"
+        // The plain numbers the other workflows read out of this file; the build's own version
+        // is put in over them on the next two lines (see the root build.gradle.kts).
+        versionCode = 100
+        versionName = "0.5.0"
+        versionCode = rootProject.extra["outroVersionCode"] as Int
+        versionName = rootProject.extra["outroVersionName"] as String
         // This version's store changelog, shown as What's new when a release
         // goes out before the app's own notes for it are written.
         val changelog = rootProject.file("fastlane/metadata/android/en-US/changelogs/$versionCode.txt")
