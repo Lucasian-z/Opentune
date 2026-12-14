@@ -32,34 +32,13 @@ jobs:
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
       - uses: gradle/actions/setup-gradle@v4
       # Robolectric fetches its Android runtimes the first time a test class runs, and one slow or
-      # refused fetch fails that whole class. They are fetched here instead, with retries, and the
-      # tests read them from there offline (ROBOLECTRIC_DEPENDENCY_DIR, see build.gradle.kts).
+      # refused fetch fails that whole class. They are put in place here from Gradle's cache instead,
+      # and the tests read them from there offline (ROBOLECTRIC_DEPENDENCY_DIR, see build.gradle.kts).
       - name: Robolectric Android runtimes
-        shell: bash
         run: |
-          set -euo pipefail
-          dir="$RUNNER_TEMP/robolectric"
-          mkdir -p "$dir"
-          base=https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented
-          # API 35, which almost every test asks for; API 30, which a handful do; and API 26, the
-          # library module's own floor.
-          for version in 15-robolectric-13954326-i7 11-robolectric-6757853-i7 8.0.0_r4-robolectric-r1-i7; do
-            jar="android-all-instrumented-$version.jar"
-            [ -s "$dir/$jar" ] && continue
-            ok=
-            for attempt in 1 2 3 4 5; do
-              if curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 20 \
-                  -o "$dir/$jar.part" "$base/$version/$jar"; then
-                mv "$dir/$jar.part" "$dir/$jar"; ok=1; break
-              fi
-              echo "fetch of $jar failed (attempt $attempt), trying again" >&2
-              rm -f "$dir/$jar.part"
-              sleep $((attempt * 10))
-            done
-            [ -n "$ok" ] || { echo "::error::could not fetch $jar"; exit 1; }
-          done
-          ls -l "$dir"
-          echo "ROBOLECTRIC_DEPENDENCY_DIR=$dir" >> "$GITHUB_ENV"
+          ./gradlew --no-daemon copyRobolectricRuntimes
+          ls -l build/robolectric
+          echo "ROBOLECTRIC_DEPENDENCY_DIR=$GITHUB_WORKSPACE/build/robolectric" >> "$GITHUB_ENV"
       - name: Library, Automix, add-on and Telegram regression tests
         run: >-
           ./gradlew --no-daemon :core:testDebugUnitTest
@@ -198,34 +177,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       # Robolectric fetches its Android runtimes the first time a test class runs, and one slow or
-      # refused fetch fails that whole class. They are fetched here instead, with retries, and the
-      # tests read them from there offline (ROBOLECTRIC_DEPENDENCY_DIR, see build.gradle.kts).
+      # refused fetch fails that whole class. They are put in place here from Gradle's cache instead,
+      # and the tests read them from there offline (ROBOLECTRIC_DEPENDENCY_DIR, see build.gradle.kts).
       - name: Robolectric Android runtimes
-        shell: bash
         run: |
-          set -euo pipefail
-          dir="$RUNNER_TEMP/robolectric"
-          mkdir -p "$dir"
-          base=https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented
-          # API 35, which almost every test asks for; API 30, which a handful do; and API 26, the
-          # library module's own floor.
-          for version in 15-robolectric-13954326-i7 11-robolectric-6757853-i7 8.0.0_r4-robolectric-r1-i7; do
-            jar="android-all-instrumented-$version.jar"
-            [ -s "$dir/$jar" ] && continue
-            ok=
-            for attempt in 1 2 3 4 5; do
-              if curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 20 \
-                  -o "$dir/$jar.part" "$base/$version/$jar"; then
-                mv "$dir/$jar.part" "$dir/$jar"; ok=1; break
-              fi
-              echo "fetch of $jar failed (attempt $attempt), trying again" >&2
-              rm -f "$dir/$jar.part"
-              sleep $((attempt * 10))
-            done
-            [ -n "$ok" ] || { echo "::error::could not fetch $jar"; exit 1; }
-          done
-          ls -l "$dir"
-          echo "ROBOLECTRIC_DEPENDENCY_DIR=$dir" >> "$GITHUB_ENV"
+          ./gradlew --no-daemon copyRobolectricRuntimes
+          ls -l build/robolectric
+          echo "ROBOLECTRIC_DEPENDENCY_DIR=$GITHUB_WORKSPACE/build/robolectric" >> "$GITHUB_ENV"
 
       - name: Build, unit tests and lint
         run: ./gradlew --no-daemon assembleDebug testDebugUnitTest :shared:jvmTest lintDebug

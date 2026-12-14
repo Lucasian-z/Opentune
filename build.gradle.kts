@@ -33,11 +33,30 @@ plugins {
 
 /*
  * Robolectric downloads the Android runtime it runs a test class against the first time that class
- * starts, so one slow or refused download fails the whole class. CI fetches those runtimes ahead of
- * the tests with retries and points ROBOLECTRIC_DEPENDENCY_DIR at them (see .github/workflows/ci.yml);
- * the tests then read them from there and never touch the network. Unset locally, where downloading
- * as the tests need it is fine.
+ * starts, so one slow or refused download fails that whole class. `copyRobolectricRuntimes` puts the
+ * three versions the tests ask for (API 35 for almost all of them, API 30 for a handful, API 26 for
+ * the library module's own floor) where CI can point the tests at with ROBOLECTRIC_DEPENDENCY_DIR;
+ * the tests then read them from there and never touch the network. It goes through Gradle, so the
+ * runtimes come out of Gradle's cache once they are there. Unset locally, where downloading them as
+ * the tests need them is fine.
  */
+val robolectricRuntimes = listOf(
+    "15-robolectric-13954326-i7", // API 35, which almost every test asks for
+    "11-robolectric-6757853-i7", // API 30, which a handful do
+    "8.0.0_r4-robolectric-r1-i7", // API 26, the library module's own floor
+).map { version ->
+    // One configuration each: Gradle would pick the newest of the three and drop the others, as
+    // they are one module under three versions.
+    configurations.detachedConfiguration(
+        dependencies.create("org.robolectric:android-all-instrumented:$version"),
+    ).apply { isTransitive = false }
+}
+tasks.register<Copy>("copyRobolectricRuntimes") {
+    description = "Puts the Android runtimes Robolectric's tests need where CI can read them offline."
+    into(layout.buildDirectory.dir("robolectric"))
+    from(robolectricRuntimes)
+}
+
 providers.environmentVariable("ROBOLECTRIC_DEPENDENCY_DIR").orNull?.let { dir ->
     subprojects {
         tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
