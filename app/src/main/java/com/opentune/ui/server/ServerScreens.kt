@@ -517,9 +517,10 @@ private const val PAGE = 40
 private const val PAGE_ROWS = 15
 
 /**
- * Every album on the connected server, for Home's Albums entry: read a page at a time,
- * in name order, as the list is scrolled. The count at the top is the library's own,
- * from [com.opentune.ui.libraryhome.LibraryData], not how many of them have loaded.
+ * Every album on the connected server, for Home's Albums entry: read a page at a time, in
+ * the server's own order unless another is chosen from the sort button, and drawn as a list
+ * or a grid as chosen. The count at the top is the library's own, from
+ * [com.opentune.ui.libraryhome.LibraryData], not how many of them have loaded.
  */
 @Composable
 fun ServerAlbumsScreen(contentPadding: PaddingValues, onOpenAlbum: (String) -> Unit, onBack: () -> Unit) {
