@@ -91,6 +91,17 @@ object Subsonic {
     private val _server = MutableStateFlow<Server?>(null)
     val server: StateFlow<Server?> = _server.asStateFlow()
 
+    /**
+     * Whether the server answered the last thing asked of it: false after a request failed,
+     * true again at the next answer. Read before playing a song only the server can stream,
+     * so the listener is told rather than left waiting on a server that isn't there.
+     */
+    private val _reachable = MutableStateFlow(true)
+    val reachable: StateFlow<Boolean> = _reachable.asStateFlow()
+
+    /** The orders the album list can be asked for; the server's own default first. */
+    const val DEFAULT_ALBUM_SORT = "newest"
+
     fun init(context: Context) {
         val p = context.getSharedPreferences("subsonic", Context.MODE_PRIVATE)
         prefs = p
@@ -180,8 +191,8 @@ object Subsonic {
     suspend fun randomSongs(size: Int = 50): List<Song> =
         get("getRandomSongs", "size" to size.toString())["randomSongs"].obj()["song"].list().map(::song)
 
-    /** One page of albums, in name order, for the "All songs" page to walk through the library. */
-    suspend fun albumPage(size: Int, offset: Int): List<Album> = albums("alphabeticalByName", size, offset)
+    /** One page of albums, in [sort] order, for the "All songs" page to walk through the library. */
+    suspend fun albumPage(size: Int, offset: Int, sort: String = DEFAULT_ALBUM_SORT): List<Album> = albums(sort, size, offset)
 
     /**
      * Every song on [albums], read a few albums at a time so the server isn't flooded.
@@ -290,7 +301,17 @@ object Subsonic {
 
     private fun call(s: Server, method: String, vararg params: Pair<String, String>): JsonObject {
         val request = Request.Builder().url(url(s, method, *params)).build()
-        Http.client.newCall(request).execute().use { r ->
+        val response = try {
+            Http.client.newCall(request).execute()
+        } catch (e: IOException) {
+            // Kept so a song only the server can play is turned down with a word,
+            // rather than starting a queue that can't play; the next answer clears it.
+            _reachable.value = false
+            throw e
+        }
+        response.use { r ->
+            // It answered, so it's there, whatever it said; only no answer at all clears the flag.
+            _reachable.value = true
             if (!r.isSuccessful) throw IOException("The server answered ${r.code}")
             return parse(r.body?.string().orEmpty())
         }

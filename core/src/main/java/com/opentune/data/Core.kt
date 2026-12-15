@@ -87,6 +87,8 @@ object Core {
         // Not on a watch: nothing there reads the kept covers, and at every start it went through the
         // whole library's (a hash and a file each) and fetched the missing ones at full size.
         if (form != "watch") com.opentune.data.library.LibraryArtwork.init(app)
+        com.opentune.data.covers.LocalCovers.init(app)
+        com.opentune.data.library.ServerSongsCache.init(app)
         LibraryStore.init(app)
         Downloads.init(app)
         com.opentune.data.lyrics.LyricsDisk.init(app)

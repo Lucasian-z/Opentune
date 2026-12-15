@@ -436,7 +436,9 @@ fun PlayerLayout(
         com.opentune.data.audiobooks.Audiobooks.isChapter(current.videoId)
     }
 
-    var paneName by rememberSaveable { mutableStateOf(if (initialLyrics) Pane.LYRICS.name else Pane.COVER.name) }
+    // Every opening starts on the cover: what pane was looked at last is not carried over to
+    // the next time the player is opened, so a page left on its lyrics comes back as the cover.
+    var paneName by remember { mutableStateOf(if (initialLyrics) Pane.LYRICS.name else Pane.COVER.name) }
     val pane = Pane.valueOf(paneName)
     // The cover between the lyrics or queue header and the full cover: tap the
     // small one and it grows into the big one (the lyrics make way); swipe up on
@@ -1592,13 +1594,7 @@ fun PlayerLayout(
                                             .then(if (docked) Modifier.fitSquare() else Modifier)
                                             .tipAnchor(playerTip)
                                             // Kept built under the lists, the cover page isn't what's under the finger there.
-                                            .swipeRegion(swipeRegions, "cover", on = pane == Pane.COVER)
-                                            // A tap on the cover opens its lyrics, beside it; the video keeps its own taps.
-                                            .pointerInput(state.videoMode, pane) {
-                                                if (!state.videoMode) detectTapGestures {
-                                                    if (pane == Pane.COVER) toggle(Pane.LYRICS)
-                                                }
-                                            },
+                                            .swipeRegion(swipeRegions, "cover", on = pane == Pane.COVER),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         // The cover region's place in the edge-to-edge layout: where the backdrop's
@@ -1704,65 +1700,81 @@ fun PlayerLayout(
                                                     )
                                             }
                                         }
-                                        // The layout's own cover: kept built under the video's box while it morphs,
-                                        // faded out as the box leaves it, shown again as the box lands back on it.
-                                        if (styleCoverBuilt) Box(
-                                            Modifier.matchParentSize().graphicsLayer {
-                                                alpha = if (videoBox) 1f - videoMorph.value else 1f
-                                            },
+                                        // Everything of the cover sits in one box the size of the cover itself:
+                                        // the space around a square cover is not the cover, so a tap there
+                                        // no longer switches to the lyrics — only the picture does. The
+                                        // edge-to-edge cover is all picture, and keeps the whole region.
+                                        Box(
+                                            Modifier
+                                                .then(if (fullStyle) Modifier.matchParentSize() else Modifier.fillMaxWidth().aspectRatio(1f))
+                                                .then(
+                                                    if (state.videoMode) Modifier
+                                                    else Modifier.pointerInput(pane) {
+                                                        detectTapGestures { if (pane == Pane.COVER) toggle(Pane.LYRICS) }
+                                                    }
+                                                ),
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            if (state.ui.doubleTapSeek && !ownTaps) SeekTaps(
-                                                seekBy,
-                                                1f,
-                                                Modifier.matchParentSize(),
-                                                onSingleTap = { if (pane == Pane.COVER) toggle(Pane.LYRICS) },
-                                            ) { design() } else design()
-                                        }
-                                        // The video's pane: built as soon as the song has a video and
-                                        // kept warm and measured under the cover. While the morph
-                                        // runs it IS the cover — the one cover, travelling to the
-                                        // box and back — and the layout's own cover underneath
-                                        // fades on the same clock (see its alpha above).
-                                        if (!landscape && (state.videoAvailable || videoBox)) {
-                                            val videoPane: @Composable () -> Unit = {
-                                                VideoCoverPane(
-                                                    current.thumbnailUrl,
-                                                    aspect = videoPage?.aspect ?: 0f,
-                                                    showVideo = videoTakeover,
-                                                    morph = { videoMorph.value },
-                                                    coverCorner = state.ui.coverCornerDp.dp,
-                                                    boxCorner = videoBoxCorner(fullStyle, state.ui.coverCornerDp.dp),
-                                                    edgeToEdge = fullStyle,
-                                                    edgeCover = edgeCoverAt,
-                                                    isPlaying = state.isPlaying,
-                                                    animate = !state.ui.reduceAnimation,
-                                                    onSwipeNext = coverNext,
-                                                    onSwipePrevious = coverPrevious,
-                                                    modifier = Modifier.fillMaxSize()
-                                                        .then(if (fullStyle) Modifier.onGloballyPositioned(placeEdge) else Modifier)
-                                                        .graphicsLayer { alpha = if (videoBox) 1f else 0f },
-                                                    ready = videoReady,
-                                                    onBox = { box ->
-                                                        // Only its place at rest: not scaled down under the lists, nor carried by a finger.
-                                                        if (!hidden && !flight.active && coverLift == 0f && dragOffset == 0f) videoBoxAt[0] = box
-                                                    },
-                                                    onPictureInPicture = actions.pictureInPicture.takeIf { PictureInPicture.buttonShown(state.videoMode, it != null) },
-                                                    onFullScreen = openFullScreen,
-                                                    grow = state.ui.videoGrow,
-                                                    growBleed = 24.dp,
-                                                    moving = state.ui.movingCover && !state.ui.reduceAnimation,
-                                                    artworkMotion = artworkMotion,
-                                                    picture = boxPicture,
-                                                )
+                                            // The layout's own cover: kept built under the video's box while it morphs,
+                                            // faded out as the box leaves it, shown again as the box lands back on it.
+                                            if (styleCoverBuilt) Box(
+                                                Modifier.matchParentSize().graphicsLayer {
+                                                    alpha = if (videoBox) 1f - videoMorph.value else 1f
+                                                },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                if (state.ui.doubleTapSeek && !ownTaps) SeekTaps(
+                                                    seekBy,
+                                                    1f,
+                                                    Modifier.matchParentSize(),
+                                                    onSingleTap = { if (pane == Pane.COVER) toggle(Pane.LYRICS) },
+                                                ) { design() } else design()
                                             }
-                                            if (state.ui.doubleTapSeek && videoBox) SeekTaps(
-                                                seekBy, 1f, Modifier.matchParentSize(),
-                                                // The video's box, shorter than the square the cover takes.
-                                                area = { videoBoxAt[0] },
-                                                areaCorner = videoBoxCorner(fullStyle, state.ui.coverCornerDp.dp),
-                                                onSingleTap = { if (pane == Pane.COVER) toggle(Pane.LYRICS) },
-                                            ) { videoPane() } else videoPane()
+                                            // The video's pane: built as soon as the song has a video and
+                                            // kept warm and measured under the cover. While the morph
+                                            // runs it IS the cover — the one cover, travelling to the
+                                            // box and back — and the layout's own cover underneath
+                                            // fades on the same clock (see its alpha above).
+                                            if (!landscape && (state.videoAvailable || videoBox)) {
+                                                val videoPane: @Composable () -> Unit = {
+                                                    VideoCoverPane(
+                                                        current.thumbnailUrl,
+                                                        aspect = videoPage?.aspect ?: 0f,
+                                                        showVideo = videoTakeover,
+                                                        morph = { videoMorph.value },
+                                                        coverCorner = state.ui.coverCornerDp.dp,
+                                                        boxCorner = videoBoxCorner(fullStyle, state.ui.coverCornerDp.dp),
+                                                        edgeToEdge = fullStyle,
+                                                        edgeCover = edgeCoverAt,
+                                                        isPlaying = state.isPlaying,
+                                                        animate = !state.ui.reduceAnimation,
+                                                        onSwipeNext = coverNext,
+                                                        onSwipePrevious = coverPrevious,
+                                                        modifier = Modifier.fillMaxSize()
+                                                            .then(if (fullStyle) Modifier.onGloballyPositioned(placeEdge) else Modifier)
+                                                            .graphicsLayer { alpha = if (videoBox) 1f else 0f },
+                                                        ready = videoReady,
+                                                        onBox = { box ->
+                                                            // Only its place at rest: not scaled down under the lists, nor carried by a finger.
+                                                            if (!hidden && !flight.active && coverLift == 0f && dragOffset == 0f) videoBoxAt[0] = box
+                                                        },
+                                                        onPictureInPicture = actions.pictureInPicture.takeIf { PictureInPicture.buttonShown(state.videoMode, it != null) },
+                                                        onFullScreen = openFullScreen,
+                                                        grow = state.ui.videoGrow,
+                                                        growBleed = 24.dp,
+                                                        moving = state.ui.movingCover && !state.ui.reduceAnimation,
+                                                        artworkMotion = artworkMotion,
+                                                        picture = boxPicture,
+                                                    )
+                                                }
+                                                if (state.ui.doubleTapSeek && videoBox) SeekTaps(
+                                                    seekBy, 1f, Modifier.matchParentSize(),
+                                                    // The video's box, shorter than the square the cover takes.
+                                                    area = { videoBoxAt[0] },
+                                                    areaCorner = videoBoxCorner(fullStyle, state.ui.coverCornerDp.dp),
+                                                    onSingleTap = { if (pane == Pane.COVER) toggle(Pane.LYRICS) },
+                                                ) { videoPane() } else videoPane()
+                                            }
                                         }
                                     }
                                     if (state.videoAvailable) {

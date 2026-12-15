@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import com.opentune.data.model.artworkAt
+import com.opentune.data.subsonic.Subsonic
 
 /** How long lyrics wait for a music video's SponsorBlock stretches before going on without them, until they come. */
 private const val GAPS_WAIT_MS = 3_000L
@@ -52,7 +53,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
      * song, play state and position, and its buttons act there.
      */
     private val remote = Connect.controlling
-    val currentSong = combine(player.currentSong, betterCover, fullerArtist, remote) { song, better, fuller, far ->
+    // LocalCovers.known is only here for the re-emit: a picture read out of a downloaded file
+    // a moment after the song started has to reach the player's cover.
+    val currentSong = combine(player.currentSong, betterCover, fullerArtist, remote, com.opentune.data.covers.LocalCovers.known) { song, better, fuller, far, _ ->
         far?.state?.let { s -> s.track?.toSong() ?: Song("", com.opentune.i18n.Tr.t("Something of its own"), "", null) }
             ?: song?.copy(
                 thumbnailUrl = artwork.choose(song, better?.takeIf { it.first == song.videoId }?.second),
@@ -163,6 +166,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 val saving = com.opentune.data.DataPolicy.saving()
                 kotlinx.coroutines.coroutineScope {
                     songs.forEachIndexed { i, song -> launch {
+                        // A song from the listener's own server is read here, never fetched.
+                        if (Subsonic.isSubsonic(song.videoId)) {
+                            com.opentune.data.covers.LocalCovers.prepare(song)
+                            return@launch
+                        }
                         val saved = com.opentune.data.download.Downloads.artFor(song.videoId)?.toURI()?.toString()
                         val cached = if (AppSettings.ui.value.albumCovers) com.opentune.data.covers.AlbumCovers.cached(song) else null
                         warmArtwork(saved ?: cached ?: song.thumbnailUrl, large = i == 0 || !saving)
@@ -193,6 +201,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             player.currentSong.distinctUntilChangedBy { it?.videoId }.collectLatest { song ->
                 if (song == null) return@collectLatest
                 val ui = AppSettings.ui.value
+                // A song from the listener's own server keeps the cover this phone holds, which
+                // is read below: no catalogue cover, clip or Canvas is fetched for it.
+                if (Subsonic.isSubsonic(song.videoId)) {
+                    com.opentune.data.covers.LocalCovers.prepare(song)
+                    return@collectLatest
+                }
                 // Clips are only fetched where they may play: motion allowed, and off mobile data when asked.
                 val moving = !ui.reduceAnimation && !(ui.animatedCoversWifiOnly && AppSettings.onMeteredNetwork())
                 val motion = moving && ui.animatedCovers
@@ -359,13 +373,33 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     /** With "Play on the device you control" on (see [Connect.sendPicks]): [send] puts it on the device playing; false otherwise. */
     private inline fun remotePick(send: () -> Boolean): Boolean = Connect.sendPicks.value && send()
 
-    fun play(song: Song, source: String? = null) { if (!toRoom(song) && !remotePick { Connect.playOnRemote(listOf(song), 0) }) player.play(song, source) }
+    fun play(song: Song, source: String? = null) {
+        if (turnDownIfUnavailable(song)) return
+        if (!toRoom(song) && !remotePick { Connect.playOnRemote(listOf(song), 0) }) player.play(song, source)
+    }
     /** Plays [song] as its music video from the start; in a room, as a song suggested to the host. */
     fun playVideo(song: Song, source: String? = null): Boolean = !toRoom(song) && player.playVideo(song, source)
     fun playAll(songs: List<Song>, startIndex: Int = 0, shuffle: Boolean = false, source: String? = null, fromList: Boolean = true) {
-        if (toRoom(songs.getOrNull(if (shuffle) 0 else startIndex))) return
+        val first = songs.getOrNull(if (shuffle) 0 else startIndex)
+        if (first != null && turnDownIfUnavailable(first)) return
+        if (toRoom(first)) return
         val remote = remotePick { if (shuffle) Connect.playOnRemote(songs.shuffled(), 0) else Connect.playOnRemote(songs, startIndex) }
         if (!remote) player.playAll(songs, startIndex, shuffle, source, fromList = fromList)
+    }
+    /**
+     * A song only the server can stream, with no copy on this phone and the server out of
+     * reach (never connected, or the phone offline and the server's last answer a failure):
+     * the tap says so rather than starting a queue that can't play, and true is returned.
+     */
+    private fun turnDownIfUnavailable(song: Song): Boolean {
+        if (!Subsonic.isSubsonic(song.videoId)) return false
+        if (com.opentune.data.download.Downloads.fileFor(song.videoId) != null) return false
+        val noServer = Subsonic.server.value == null
+        if (!noServer && (AppSettings.isOnline() || Subsonic.reachable.value)) return false
+        com.opentune.data.Pills.info(
+            com.opentune.i18n.Tr.f("{0} isn't downloaded, so it can only play with your server connected", song.title)
+        )
+        return true
     }
     /** Shuffles [songs] with similar songs mixed in; in a room, the first song is only suggested, as with shuffle. */
     fun smartShuffle(songs: List<Song>, source: String? = null) {

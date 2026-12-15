@@ -101,6 +101,24 @@ import androidx.compose.ui.res.vectorResource
 import com.opentune.ui.theme.AppIcons
 
 /**
+ * A song row's cover at [px]: what this phone holds — a downloaded song's own picture, the
+ * picture inside its file, or a copy kept earlier (see [com.opentune.data.covers.LocalCovers]).
+ * A song from the listener's own server has nothing else to fall back on and shows the
+ * placeholder rather than a fetched cover; a YouTube song keeps its own thumbnail.
+ */
+@Composable
+fun rememberSongCover(song: Song, px: Int = ROW_ART_PX): String? {
+    val known by com.opentune.data.covers.LocalCovers.known.collectAsState()
+    LaunchedEffect(song.videoId) {
+        com.opentune.data.covers.LocalCovers.prepare(song)
+    }
+    return remember(song.videoId, song.thumbnailUrl, known[song.videoId], px) {
+        com.opentune.data.covers.LocalCovers.current(song)
+            ?: if (com.opentune.data.subsonic.Subsonic.isSubsonic(song.videoId)) null else song.thumbnailUrl.artworkAt(px)
+    }
+}
+
+/**
  * Artwork with a tinted placeholder icon while it loads or when there is none.
  *
  * The placeholder sits under a plain [AsyncImage] rather than in a
@@ -328,6 +346,8 @@ fun SongListItem(
     val playback by AppSettings.playback.collectAsState()
     // Liquid song start: the cover a tap starts this song from (null while that's off).
     val liquid = rememberLiquidSource(MaterialTheme.shapes.small)
+    // The row's cover, read once here: a tap hands it to the liquid start, and the row draws it.
+    val cover = rememberSongCover(song)
     // The Poster layout's rows: roomier, the title a size up, a hairline under each from the
     // words to the edge, and the menu as three dots across, as on its album pages.
     val poster = posterLayout()
@@ -362,7 +382,7 @@ fun SongListItem(
                 .menuClickable(onClick = {
                     if (selecting) selection!!.toggle(selectKey, song)
                     else {
-                        liquid?.tap(song.videoId, song.thumbnailUrl.artworkAt(ROW_ART_PX))
+                        liquid?.tap(song.videoId, cover)
                         onClick()
                     }
                 }, onLongClick = {
@@ -384,7 +404,7 @@ fun SongListItem(
                 if (liquid == null) leading() else Box(Modifier.liquidSource(liquid), contentAlignment = Alignment.Center) { leading() }
             } else {
                 Box(Modifier.size(52.dp).liquidSource(liquid)) {
-                    Artwork(song.thumbnailUrl.artworkAt(ROW_ART_PX), Modifier.fillMaxSize())
+                    Artwork(cover, Modifier.fillMaxSize())
                     ListenedBar(song.videoId, Modifier.align(Alignment.BottomCenter))
                     if (isCurrent) {
                         Box(
@@ -445,7 +465,7 @@ internal fun SongPreview(song: Song) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Artwork(song.thumbnailUrl.artworkAt(ROW_ART_PX), Modifier.size(52.dp))
+        Artwork(rememberSongCover(song), Modifier.size(52.dp))
         Column(Modifier.weight(1f)) {
             Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             SubtitleLine(listOfNotNull(song.artist.takeIf { it.isNotBlank() }, song.durationText).joinToString(" • "), explicit = song.isExplicit == true)

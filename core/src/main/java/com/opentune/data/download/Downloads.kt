@@ -703,7 +703,11 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             if (fromServer) serverCodec = DownloadAudio.codec(target)
             val artUrl = if (fromServer) Subsonic.resolveCover(entry.song.thumbnailUrl, PLAYER_ART_PX)
                 else entry.song.thumbnailUrl.artworkAt(PLAYER_ART_PX)
+            // The cover kept beside the file: the server's own, or for a file that carries one
+            // (a FLAC or MP3 with a picture in it) the picture inside it, read here so the
+            // player and the lists never have to ask the network for this song's cover.
             val art = runCatching { fetchArt(artUrl, File(dir, "$id.jpg")) }.getOrNull()
+                ?: runCatching { com.opentune.data.covers.LocalCovers.write(com.opentune.data.covers.LocalCovers.pictureOf(target), File(dir, "$id.jpg")) }.getOrNull()
             publish {
                 it.copy(
                     state = DownloadState.DONE, progress = 1f, path = target.path, artPath = art?.path,

@@ -52,4 +52,29 @@ class PlaybackArtworkTest {
         assertEquals("file:/saved-cover.jpg", art.choose(Song("one", "One", "Artist", null)))
         assertEquals("https://images.test/two", art.choose(Song("two", "Two", "Artist", "https://images.test/two")))
     }
+
+    @Test fun aServerSongsCoverIsOnlyEverOneThisPhoneHolds() {
+        val art = PlaybackArtwork { null }
+        // The stored cover is a server address, not an image: it's never handed on to be fetched.
+        assertEquals(null, art.choose(Song("subsonic:tr-1", "Song", "Artist", "subsonic://cover/al-9")))
+        // A catalogue cover found for it doesn't replace it either.
+        assertEquals(null, art.choose(Song("subsonic:tr-1", "Song", "Artist", "subsonic://cover/al-9"), "https://is1-ssl.mzstatic.com/a.jpg/1000x1000bb.jpg"))
+    }
+
+    @Test fun aDownloadedServerSongsCoverStaysThroughALaterCatalogueOne() {
+        val saved = PlaybackArtwork { "file:/downloads/subsonic:tr-1.jpg" }
+        val song = Song("subsonic:tr-1", "Song", "Artist", "subsonic://cover/al-9")
+        assertEquals("file:/downloads/subsonic:tr-1.jpg", saved.choose(song))
+        assertEquals("file:/downloads/subsonic:tr-1.jpg", saved.choose(song, "https://is1-ssl.mzstatic.com/a.jpg/1000x1000bb.jpg"))
+    }
+
+    @Test fun aServerSongsCoverReadLaterReplacesThePlaceholder() {
+        // Nothing on the phone when the song starts, then the picture inside its file is read.
+        var local: String? = null
+        val art = PlaybackArtwork { local }
+        val song = Song("subsonic:tr-1", "Song", "Artist", "subsonic://cover/al-9")
+        assertEquals(null, art.choose(song))
+        local = "file:/covers/tr-1.jpg"
+        assertEquals("file:/covers/tr-1.jpg", art.choose(song))
+    }
 }

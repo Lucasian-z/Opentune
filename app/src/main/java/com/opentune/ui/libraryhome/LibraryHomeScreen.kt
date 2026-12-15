@@ -70,7 +70,9 @@ fun LibraryHomeScreen(
     val server by Subsonic.server.collectAsState()
     // One page per server, so signing in to another shows its library and not the last one's.
     val key = server?.let { "${it.url}|${it.user}" } ?: "local"
-    val loader = rememberLoader("library:home:$key") { LibraryData.overview() }
+    // What the phone itself holds is shown first — no waiting on the server, which is
+    // asked in the background and takes the page over when it answers.
+    val loader = rememberLoader("library:home:$key", saved = { LibraryData.localOverview() }) { LibraryData.overview() }
     val state by loader.state.collectAsState()
     val refreshing by loader.refreshing.collectAsState()
     val scope = rememberCoroutineScope()

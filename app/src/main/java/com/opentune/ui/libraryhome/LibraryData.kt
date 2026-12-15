@@ -123,6 +123,24 @@ object LibraryData {
         )
     }
 
+    /**
+     * What Home shows before the server has answered, and all it ever shows with none
+     * connected: the phone's own downloads. Read without touching the network, so the
+     * page is up at once and the server's own counts and playlists take its place when
+     * they arrive.
+     */
+    suspend fun localOverview(): Overview = withContext(Dispatchers.IO) {
+        val server = Subsonic.server.value
+        Overview(
+            serverName = serverName(server),
+            stats = localStats(),
+            favourites = localFavourites(),
+            playlists = localPlaylists(),
+            // A server is configured: it may well answer, so nothing is said about it yet.
+            offline = server == null,
+        )
+    }
+
     suspend fun overview(force: Boolean = false): Overview = withContext(Dispatchers.IO) {
         val server = Subsonic.server.value ?: return@withContext Overview(
             serverName = null,

@@ -130,9 +130,15 @@ fun Song.toMediaItem(): MediaItem =
                 .setTitle(title)
                 .setArtist(artist)
                 // A downloaded cover keeps the notification and lock screen right offline. A song from
-                // a list carries the list's small thumbnail (60 to 120 px): asked for at the size the
-                // media card draws, not stretched over it in blocks.
-                .setArtworkUri(Downloads.artFor(videoId)?.let(Uri::fromFile) ?: Subsonic.resolveCover(thumbnailUrl).artworkAt(NOTIFICATION_ART_PX)?.let(Uri::parse))
+                // the listener's own server takes only a cover this phone holds (see LocalCovers), and
+                // shows none rather than fetching one. A song from a list carries the list's small
+                // thumbnail (60 to 120 px): asked for at the size the media card draws, not stretched
+                // over it in blocks.
+                .setArtworkUri(
+                    com.opentune.data.covers.LocalCovers.current(this)?.let(Uri::parse)
+                        ?: if (Subsonic.isSubsonic(videoId)) null
+                        else Subsonic.resolveCover(thumbnailUrl).artworkAt(NOTIFICATION_ART_PX)?.let(Uri::parse),
+                )
                 .setAlbumTitle(albumName)
                 .setExtras(
                     Bundle().apply {
