@@ -9,6 +9,7 @@ import com.opentune.data.model.Song
 import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -289,6 +290,26 @@ object Subsonic {
         return url(s, "getCoverArt", "id" to url!!.removePrefix(COVER_PREFIX), "size" to size.toString()).toString()
     }
 
+    /**
+     * A [coverRef]'s picture, at [size] pixels, as this server sends it: null when no server is
+     * connected, it can't be reached, or it has no picture to send. The one place a cover is
+     * fetched from besides a downloaded file (see [com.opentune.data.covers.LocalCovers]).
+     */
+    suspend fun cover(ref: String?, size: Int = 600): ByteArray? = withContext(Dispatchers.IO) {
+        val address = resolveCover(ref, size) ?: return@withContext null
+        val response = runCatching {
+            coverClient.newCall(Request.Builder().url(address).build()).execute()
+        }.onFailure { Log.w(TAG, "Couldn't fetch a cover from the server", it) }.getOrNull() ?: return@withContext null
+        response.use { r ->
+            if (!r.isSuccessful) return@withContext null
+            val type = r.header("Content-Type").orEmpty().lowercase()
+            if (type.isNotEmpty() && !type.startsWith("image/")) return@withContext null
+            val body = r.body ?: return@withContext null
+            if (body.contentLength() > MAX_COVER_BYTES) return@withContext null
+            body.bytes().takeIf { it.isNotEmpty() && it.size <= MAX_COVER_BYTES }
+        }
+    }
+
     /** The configured server's host, the only one covers are fetched from besides YouTube's. */
     fun host(): String? = _server.value?.url?.toHttpUrlOrNull()?.host
 
@@ -421,4 +442,13 @@ object Subsonic {
 
     /** Plays kept for an offline stretch: the newest, so a long one can't grow without bound. */
     private const val MAX_PENDING_SCROBBLES = 500
+
+    /** A picture larger than this isn't a cover this app keeps. */
+    private const val MAX_COVER_BYTES = 8L * 1024 * 1024
+
+    /**
+     * The app's client with a shorter wait: a cover is one small picture per album, and the rows
+     * under it are drawn as it arrives.
+     */
+    private val coverClient by lazy { Http.client.newBuilder().callTimeout(15, TimeUnit.SECONDS).build() }
 }

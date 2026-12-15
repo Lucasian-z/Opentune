@@ -77,4 +77,16 @@ class PlaybackArtworkTest {
         local = "file:/covers/tr-1.jpg"
         assertEquals("file:/covers/tr-1.jpg", art.choose(song))
     }
+
+    @Test fun aSharperCopyOfThePhonesOwnPictureTakesOverWhileItPlays() {
+        // A list row asked for the server's small cover first; the player's own copy lands after.
+        var local: String? = "file:/covers/al-9-160"
+        val art = PlaybackArtwork { local }
+        val song = Song("subsonic:tr-1", "Song", "Artist", "subsonic://cover/al-9")
+        assertEquals("file:/covers/al-9-160", art.choose(song))
+        local = "file:/covers/al-9-1000"
+        assertEquals("file:/covers/al-9-1000", art.choose(song))
+        // A catalogue cover still doesn't take its place.
+        assertEquals("file:/covers/al-9-1000", art.choose(song, "https://is1-ssl.mzstatic.com/a.jpg/1000x1000bb.jpg"))
+    }
 }

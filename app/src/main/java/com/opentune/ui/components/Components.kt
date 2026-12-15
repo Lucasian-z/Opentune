@@ -101,19 +101,20 @@ import androidx.compose.ui.res.vectorResource
 import com.opentune.ui.theme.AppIcons
 
 /**
- * A song row's cover at [px]: what this phone holds — a downloaded song's own picture, the
- * picture inside its file, or a copy kept earlier (see [com.opentune.data.covers.LocalCovers]).
- * A song from the listener's own server has nothing else to fall back on and shows the
- * placeholder rather than a fetched cover; a YouTube song keeps its own thumbnail.
+ * A song row's cover at [px]. A downloaded song shows the picture inside its own file, or the
+ * cover its download saved beside it; a song that isn't downloaded shows the cover the
+ * listener's own server sends, kept on the phone from then on (see
+ * [com.opentune.data.covers.LocalCovers]) — the only place one is ever fetched from. Only while
+ * neither is here does the row draw its placeholder; a YouTube song keeps its own thumbnail.
  */
 @Composable
 fun rememberSongCover(song: Song, px: Int = ROW_ART_PX): String? {
     val known by com.opentune.data.covers.LocalCovers.known.collectAsState()
-    LaunchedEffect(song.videoId) {
-        com.opentune.data.covers.LocalCovers.prepare(song)
+    LaunchedEffect(song.videoId, px) {
+        com.opentune.data.covers.LocalCovers.prepare(song, px)
     }
-    return remember(song.videoId, song.thumbnailUrl, known[song.videoId], px) {
-        com.opentune.data.covers.LocalCovers.current(song)
+    return remember(song.videoId, song.thumbnailUrl, known, px) {
+        com.opentune.data.covers.LocalCovers.current(song, px)
             ?: if (com.opentune.data.subsonic.Subsonic.isSubsonic(song.videoId)) null else song.thumbnailUrl.artworkAt(px)
     }
 }

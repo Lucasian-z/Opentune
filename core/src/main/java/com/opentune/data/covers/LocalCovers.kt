@@ -5,52 +5,123 @@ import android.media.MediaMetadataRetriever
 import com.opentune.data.DebugLog as Log
 import com.opentune.data.download.Downloads
 import com.opentune.data.library.LibraryArtwork
+import com.opentune.data.model.ROW_ART_PX
 import com.opentune.data.model.Song
+import com.opentune.data.settings.AppSettings
 import com.opentune.data.subsonic.Subsonic
 import java.io.File
+import java.net.URI
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /**
- * Covers this phone already holds, and nothing else: the picture a download saved
- * beside its file, the picture inside a downloaded file, or a copy kept by
- * [LibraryArtwork] from an earlier visit. Nothing here goes to the network, so a
- * song from the listener's own server shows a cover offline, and shows its
- * placeholder rather than a fetched one when none of these is here.
+ * The covers a list row, the player and the media session show, and where each comes from.
+ *
+ * A downloaded song shows the picture inside its own file ([MediaMetadataRetriever]), and the
+ * cover its download saved beside the file when the file carries none; it never goes to the
+ * network for one. A song that isn't downloaded shows the cover the listener's own server sends
+ * (`getCoverArt`), kept on the phone from then on — one copy per cover address, so an album's
+ * dozen rows ask for it once and a later visit with the server unreachable still shows it. That
+ * server is the only place a cover is ever fetched from; nothing here reads a catalogue, a CDN
+ * or any other cover service. With none of these the row keeps its placeholder.
  */
 object LocalCovers {
     private const val TAG = "LocalCovers"
 
+    /**
+     * The two sizes a cover from the server is kept at: a list row's, and the player's. Rows ask
+     * for the small one, so scrolling a long list costs a few kilobytes a cover rather than a
+     * player-sized picture for every row.
+     */
+    internal const val SMALL_PX = ROW_ART_PX
+    internal const val LARGE_PX = 1000
+
+    /** From this size up, the player's copy is the one asked for. */
+    private const val LARGE_FROM_PX = 480
+
+    /** Past this in each folder, the oldest pictures go; one let go is read again when it's next drawn. */
+    private const val MAX_BYTES = 100L * 1024 * 1024
+
+    /** How long a cover the server didn't send is left alone before it's asked for again. */
+    private const val RETRY_MS = 60_000L
+
     /** Where pictures read out of downloaded files are kept, so a file is read once. */
     private var dir: File? = null
+    /** Where covers the listener's own server sent are kept, so each is asked for once. */
+    private var serverDir: File? = null
+
     private val reading = Mutex()
+    /** A few at a time: a long list scrolled quickly mustn't open a request per row. */
+    private val fetching = Semaphore(3)
+    /** One fetch per cover at a time, however many rows ask for it together. */
+    private val locks = List(8) { Mutex() }
+    /** Covers the server didn't send, and when it was asked: not asked again for a while. */
+    private val failedAt = ConcurrentHashMap<String, Long>()
+    /** Downloaded files already read and found to carry no picture, so they aren't read again. */
+    private val withoutPicture = ConcurrentHashMap.newKeySet<String>()
+
+    /** Where a cover comes from; swapped in tests for one that doesn't go to the network. */
+    internal var fetchCover: suspend (String, Int) -> ByteArray? = { ref, px -> Subsonic.cover(ref, px) }
 
     private val _known = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /**
-     * Pictures read out of downloaded files so far, by song id. A [StateFlow] because a
-     * row or the player that had no cover when it was first drawn has one a moment later.
+     * Covers this phone holds that it didn't when a row was first drawn, by song id and by cover
+     * address. A [StateFlow] because a row or the player that had no cover when it was first drawn
+     * has one a moment later.
      */
     val known: StateFlow<Map<String, String>> = _known.asStateFlow()
 
     fun init(context: Context) {
-        dir = File(context.filesDir, "local-covers").apply { mkdirs() }
+        val base = File(context.filesDir, "local-covers").apply { mkdirs() }
+        dir = base
+        serverDir = File(base, "server").apply { mkdirs() }
     }
 
-    /** The cover [song] has on this phone right now, or null when it has none. */
-    fun current(song: Song): String? = current(song.videoId, song.thumbnailUrl)
+    /** The cover [song] has on this phone right now, or null when it has none yet. */
+    fun current(song: Song, px: Int = ROW_ART_PX): String? = current(song.videoId, song.thumbnailUrl, px)
 
-    /** As [current], for a song known only by its id and its stored [thumbnailUrl]. */
-    fun current(videoId: String, thumbnailUrl: String?): String? =
-        saved(videoId) ?: _known.value[videoId] ?: cached(thumbnailUrl)
+    /**
+     * As [current], for a song known only by its id and its stored [thumbnailUrl]: the picture
+     * inside its downloaded file, then the cover its download saved, then one the server sent on
+     * an earlier visit, then a copy [LibraryArtwork] kept. Nothing is requested here.
+     */
+    fun current(videoId: String, thumbnailUrl: String?, px: Int = ROW_ART_PX): String? =
+        held(videoId)
+            ?: saved(videoId)
+            ?: held(thumbnailUrl)
+            ?: serverCover(thumbnailUrl, px)
+            ?: cached(thumbnailUrl)
 
-    private fun saved(videoId: String): String? = Downloads.artFor(videoId)?.toURI()?.toString()
+    /** A picture [known] holds, while it's still on the phone (a folder past its cap lets the oldest go). */
+    private fun held(key: String?): String? {
+        key ?: return null
+        val uri = _known.value[key] ?: return null
+        return uri.takeIf { runCatching { File(URI(uri)).isFile }.getOrDefault(false) }
+    }
+
+    /** The cover a download saved beside its file, if it's still there. */
+    private fun saved(videoId: String): String? =
+        Downloads.artFor(videoId)?.takeIf { it.isFile && it.length() > 0 }?.toURI()?.toString()
+
+    /**
+     * A cover the server sent for [thumbnailUrl] on an earlier visit, at [px]'s size; the other
+     * size stands in while the right one is on its way, since a smaller picture is still a picture.
+     */
+    private fun serverCover(thumbnailUrl: String?, px: Int): String? {
+        if (thumbnailUrl == null || !Subsonic.isCoverRef(thumbnailUrl)) return null
+        val other = if (grade(px) == SMALL_PX) LARGE_PX else SMALL_PX
+        return uriOf(serverTarget(thumbnailUrl, grade(px))) ?: uriOf(serverTarget(thumbnailUrl, other))
+    }
 
     /**
      * A cover kept by [LibraryArtwork] on an earlier visit, under the same address. A server's
@@ -64,19 +135,70 @@ object LocalCovers {
     }
 
     /**
-     * Reads the picture inside [song]'s downloaded file, once, so the frames after it need no
-     * file I/O. A download that saved no cover of its own (the server had none) gets one here.
+     * Gives [song] the cover this phone can show it with. A downloaded song's picture is read out
+     * of its file once, with the cover its download saved as the fallback; a song that isn't
+     * downloaded gets the cover the listener's own server sends, kept here from then on. Nothing
+     * else is fetched, and a downloaded song never goes to the network for a cover.
      */
-    suspend fun prepare(song: Song) {
-        if (saved(song.videoId) != null || _known.value[song.videoId] != null) return
+    suspend fun prepare(song: Song, px: Int = ROW_ART_PX) {
+        val file = Downloads.fileFor(song.videoId)
+        if (file != null) {
+            pictureOfDownload(song.videoId, file)
+            return
+        }
+        // A song from somewhere else keeps its own thumbnail, which the row draws as it is.
+        val ref = song.thumbnailUrl?.takeIf(Subsonic::isCoverRef) ?: return
+        keepServerCover(ref, px)
+    }
+
+    /**
+     * Reads the picture inside [file] once, so the frames after it need no file I/O, and keeps the
+     * cover the download saved beside it when the file has none of its own.
+     */
+    private suspend fun pictureOfDownload(videoId: String, file: File): Unit = withContext(Dispatchers.IO) {
+        if (_known.value[videoId] != null) return@withContext
+        val stamp = "$videoId:${file.length()}:${file.lastModified()}"
+        if (stamp in withoutPicture) return@withContext
+        reading.withLock {
+            if (_known.value[videoId] != null) return@withLock
+            val kept = dir?.let { File(it, hash(stamp)) }
+            val picture = uriOf(kept) ?: uriOf(kept?.let { write(pictureOf(file), it) })
+            val cover = picture ?: saved(videoId)
+            if (cover != null) {
+                _known.value = _known.value + (videoId to cover)
+                if (picture != null) prune(dir)
+            } else {
+                withoutPicture += stamp
+            }
+        }
+    }
+
+    /**
+     * Keeps the cover [ref] names, at [px]'s size, from the listener's own server — once: a row
+     * scrolled past again finds its copy and asks for nothing, and a server that didn't answer
+     * isn't asked again for a minute. Only called for a song that isn't downloaded.
+     */
+    private suspend fun keepServerCover(ref: String, px: Int) {
+        val wanted = grade(px)
+        if (uriOf(serverTarget(ref, wanted)) != null) return
+        // A row is served by a copy of either size; the player asks for its own, sharper one.
+        if (wanted == SMALL_PX && uriOf(serverTarget(ref, LARGE_PX)) != null) return
+        if (!AppSettings.isOnline()) return
+        val key = "$ref@$wanted"
+        val failed = failedAt[key]
+        if (failed != null && System.currentTimeMillis() - failed < RETRY_MS) return
         withContext(Dispatchers.IO) {
-            val file = Downloads.fileFor(song.videoId) ?: return@withContext
-            reading.withLock {
-                if (_known.value[song.videoId] != null) return@withLock
-                val kept = dir?.let { File(it, hash("${song.videoId}:${file.length()}:${file.lastModified()}")) }
-                val picture = kept?.takeIf { it.isFile && it.length() > 0 }?.toURI()?.toString()
-                    ?: kept?.let { write(pictureOf(file), it) }?.toURI()?.toString()
-                if (picture != null) _known.value = _known.value + (song.videoId to picture)
+            locks[Math.floorMod(key.hashCode(), locks.size)].withLock {
+                if (uriOf(serverTarget(ref, wanted)) != null) return@withLock
+                val target = serverTarget(ref, wanted) ?: return@withLock
+                val picture = fetching.withPermit { runCatching { fetchCover(ref, wanted) }.getOrNull() }
+                if (picture == null || write(picture, target) == null) {
+                    failedAt[key] = System.currentTimeMillis()
+                    return@withLock
+                }
+                failedAt.remove(key)
+                prune(serverDir)
+                _known.value = _known.value + (ref to target.toURI().toString())
             }
         }
     }
@@ -107,6 +229,24 @@ object LocalCovers {
             }
             target.takeIf { it.isFile && it.length() > 0 }
         }.onFailure { Log.w(TAG, "Couldn't keep ${target.name}", it) }.getOrNull().also { if (it == null) tmp.delete() }
+    }
+
+    /** Which of the two sizes a request for [px] is served by. */
+    internal fun grade(px: Int): Int = if (px >= LARGE_FROM_PX) LARGE_PX else SMALL_PX
+
+    private fun serverTarget(ref: String, px: Int): File? = serverDir?.let { File(it, hash("$ref@$px")) }
+
+    private fun uriOf(file: File?): String? = file?.takeIf { it.isFile && it.length() > 0 }?.toURI()?.toString()
+
+    /** The oldest of [folder]'s pictures go once it's past its cap; a picture let go is read again when it's drawn. */
+    private fun prune(folder: File?) {
+        val files = folder?.listFiles()?.filter { !it.name.endsWith(".tmp") }?.sortedBy { it.lastModified() } ?: return
+        var bytes = files.sumOf { it.length() }
+        for (file in files) {
+            if (bytes <= MAX_BYTES) break
+            val size = file.length()
+            if (file.delete()) bytes -= size
+        }
     }
 
     private fun hash(text: String) =

@@ -166,9 +166,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 val saving = com.opentune.data.DataPolicy.saving()
                 kotlinx.coroutines.coroutineScope {
                     songs.forEachIndexed { i, song -> launch {
-                        // A song from the listener's own server is read here, never fetched.
+                        // A song from the listener's own server is read here, or fetched from that
+                        // server alone; the songs after this one get the small cover the queue draws.
                         if (Subsonic.isSubsonic(song.videoId)) {
-                            com.opentune.data.covers.LocalCovers.prepare(song)
+                            com.opentune.data.covers.LocalCovers.prepare(song, if (i == 0) com.opentune.data.model.PLAYER_ART_PX else com.opentune.data.model.ROW_ART_PX)
                             return@launch
                         }
                         val saved = com.opentune.data.download.Downloads.artFor(song.videoId)?.toURI()?.toString()
@@ -201,10 +202,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             player.currentSong.distinctUntilChangedBy { it?.videoId }.collectLatest { song ->
                 if (song == null) return@collectLatest
                 val ui = AppSettings.ui.value
-                // A song from the listener's own server keeps the cover this phone holds, which
-                // is read below: no catalogue cover, clip or Canvas is fetched for it.
+                // A song from the listener's own server keeps the cover this phone holds, or the one
+                // that server sends and the phone keeps: no catalogue cover, clip or Canvas for it.
                 if (Subsonic.isSubsonic(song.videoId)) {
-                    com.opentune.data.covers.LocalCovers.prepare(song)
+                    com.opentune.data.covers.LocalCovers.prepare(song, com.opentune.data.model.PLAYER_ART_PX)
                     return@collectLatest
                 }
                 // Clips are only fetched where they may play: motion allowed, and off mobile data when asked.
