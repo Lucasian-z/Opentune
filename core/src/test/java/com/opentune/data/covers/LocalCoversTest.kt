@@ -11,7 +11,9 @@ import java.io.File
 import java.net.URI
 import java.util.Base64
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -93,4 +95,74 @@ class LocalCoversTest {
         assertEquals(LocalCovers.SMALL_PX, LocalCovers.grade(160))
         assertEquals(LocalCovers.LARGE_PX, LocalCovers.grade(1200))
     }
+
+    /** A downloaded file's own picture is what its rows show, read without Android's retriever. */
+    @Test
+    fun aDownloadedFlacShowsThePictureInsideIt() = runBlocking {
+        Downloads.init(app)
+        LocalCovers.init(app)
+        var asked = 0
+        LocalCovers.fetchCover = { _, _ -> asked++; picture }
+        val audio = File(app.filesDir, "tr-41.audio").apply { writeBytes(flacFixture()) }
+        val song = Song("subsonic:tr-41", "Song", "Band", "subsonic://cover/al-41")
+        Downloads.put(song.videoId) { DownloadEntry(SongRef.of(song), state = DownloadState.DONE, path = audio.path) }
+        LocalCovers.prepare(song)
+        val cover = LocalCovers.current(song)
+        assertNotNull("the picture the FLAC carries is what the row shows", cover)
+        assertTrue("kept on the phone as a file", cover!!.startsWith("file:"))
+        assertArrayEquals("read out of the file as it is", coverFixture(), File(URI(cover)).readBytes())
+        assertEquals("a file with its own picture asks the server for none", 0, asked)
+    }
+
+    /** A file with no picture, and none saved beside it, takes the cover its own server sends — once. */
+    @Test
+    fun aDownloadedFileWithNoPictureTakesItsServersCoverOnce() = runBlocking {
+        Downloads.init(app)
+        LocalCovers.init(app)
+        var asked = 0
+        LocalCovers.fetchCover = { _, _ -> asked++; picture }
+        val audio = File(app.filesDir, "tr-42.audio").apply { writeBytes(ByteArray(64) { 1 }) }
+        val song = Song("subsonic:tr-42", "Song", "Band", "subsonic://cover/al-42")
+        Downloads.put(song.videoId) { DownloadEntry(SongRef.of(song), state = DownloadState.DONE, path = audio.path) }
+        LocalCovers.prepare(song)
+        val cover = LocalCovers.current(song)
+        assertNotNull("the server's cover stands in for the file's missing one", cover)
+        assertTrue(File(URI(cover!!)).isFile)
+        assertEquals(1, asked)
+        LocalCovers.prepare(song)
+        assertEquals("kept from then on, so it isn't asked for again", 1, asked)
+    }
+
+    /** A finished download whose cover file is empty gets the picture from its own file, filled in once. */
+    @Test
+    fun aFinishedDownloadWithAnEmptyCoverFileIsFilledIn() = runBlocking {
+        Downloads.init(app)
+        LocalCovers.init(app)
+        val audio = File(app.filesDir, "tr-43.audio").apply { writeBytes(flacFixture()) }
+        val empty = File(app.filesDir, "tr-43.jpg").apply { writeBytes(ByteArray(0)) }
+        // The cover is written as "<id>.jpg", so this id has no colon in it: Windows, where the
+        // tests run, won't have one in a file's name, and the rest of the app's id is a colon.
+        val song = Song("tr-43", "Song", "Band", "subsonic://cover/al-43")
+        Downloads.put(song.videoId) {
+            DownloadEntry(SongRef.of(song), state = DownloadState.DONE, path = audio.path, artPath = empty.path)
+        }
+        Downloads.backfillMissingArt()
+        val art = Downloads.artFor(song.videoId)
+        assertNotNull("a cover is written beside a download that had none", art)
+        assertArrayEquals(coverFixture(), art!!.readBytes())
+        assertEquals("and its place is recorded for the lists and the player", art.path, Downloads.entryNow(song.videoId)?.artPath)
+    }
+
+    @Test
+    fun anErrorPageIsNotACover() {
+        assertFalse(LocalCovers.isPicture(ByteArray(0)))
+        assertFalse(LocalCovers.isPicture("<!doctype html><h1>Not found</h1>".toByteArray()))
+        assertTrue(LocalCovers.isPicture(picture))
+    }
+
+    private fun flacFixture(): ByteArray =
+        javaClass.getResourceAsStream("/covers/cover-flac.flac")!!.use { it.readBytes() }
+
+    private fun coverFixture(): ByteArray =
+        javaClass.getResourceAsStream("/covers/cover.png")!!.use { it.readBytes() }
 }

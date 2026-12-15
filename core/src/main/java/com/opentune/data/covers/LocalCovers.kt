@@ -1,8 +1,8 @@
 package com.opentune.data.covers
 
 import android.content.Context
-import android.media.MediaMetadataRetriever
 import com.opentune.data.DebugLog as Log
+import com.opentune.data.download.DownloadAudio
 import com.opentune.data.download.Downloads
 import com.opentune.data.library.LibraryArtwork
 import com.opentune.data.model.ROW_ART_PX
@@ -26,13 +26,13 @@ import kotlinx.coroutines.withContext
 /**
  * The covers a list row, the player and the media session show, and where each comes from.
  *
- * A downloaded song shows the picture inside its own file ([MediaMetadataRetriever]), and the
- * cover its download saved beside the file when the file carries none; it never goes to the
- * network for one. A song that isn't downloaded shows the cover the listener's own server sends
- * (`getCoverArt`), kept on the phone from then on — one copy per cover address, so an album's
- * dozen rows ask for it once and a later visit with the server unreachable still shows it. That
- * server is the only place a cover is ever fetched from; nothing here reads a catalogue, a CDN
- * or any other cover service. With none of these the row keeps its placeholder.
+ * A downloaded song shows the picture inside its own file ([EmbeddedPicture]), and the cover its
+ * download saved beside the file when the file carries none, and the cover the listener's own
+ * server sends when neither has one. A song that isn't downloaded shows the cover that same
+ * server sends (`getCoverArt`), kept on the phone from then on — one copy per cover address, so
+ * an album's dozen rows ask for it once and a later visit with the server unreachable still
+ * shows it. That server is the only place a cover is ever fetched from; nothing here reads a
+ * catalogue, a CDN or any other cover service. With none of these the row keeps its placeholder.
  */
 object LocalCovers {
     private const val TAG = "LocalCovers"
@@ -54,6 +54,14 @@ object LocalCovers {
     /** How long a cover the server didn't send is left alone before it's asked for again. */
     private const val RETRY_MS = 60_000L
 
+    /**
+     * How long a downloaded file found to carry no picture is left alone before it's read again.
+     * Not forever: a file was once judged pictureless by a reader that couldn't open it at all,
+     * and a failure that lasts the whole process leaves the song without a cover until the app
+     * is started again.
+     */
+    private const val NO_PICTURE_RETRY_MS = 5 * 60_000L
+
     /** Where pictures read out of downloaded files are kept, so a file is read once. */
     private var dir: File? = null
     /** Where covers the listener's own server sent are kept, so each is asked for once. */
@@ -66,8 +74,11 @@ object LocalCovers {
     private val locks = List(8) { Mutex() }
     /** Covers the server didn't send, and when it was asked: not asked again for a while. */
     private val failedAt = ConcurrentHashMap<String, Long>()
-    /** Downloaded files already read and found to carry no picture, so they aren't read again. */
-    private val withoutPicture = ConcurrentHashMap.newKeySet<String>()
+    /**
+     * Downloaded files read and found to carry no picture, and when they were read: not read
+     * again for a while, but read again after that rather than never.
+     */
+    private val withoutPicture = ConcurrentHashMap<String, Long>()
 
     /** Where a cover comes from; swapped in tests for one that doesn't go to the network. */
     internal var fetchCover: suspend (String, Int) -> ByteArray? = { ref, px -> Subsonic.cover(ref, px) }
@@ -136,16 +147,14 @@ object LocalCovers {
 
     /**
      * Gives [song] the cover this phone can show it with. A downloaded song's picture is read out
-     * of its file once, with the cover its download saved as the fallback; a song that isn't
-     * downloaded gets the cover the listener's own server sends, kept here from then on. Nothing
-     * else is fetched, and a downloaded song never goes to the network for a cover.
+     * of its file once, with the cover its download saved as the fallback; a file with neither
+     * takes the cover the listener's own server sends, as any other song does, and keeps it. That
+     * server is the only place a cover is fetched from, and a cover already kept is never asked
+     * for again.
      */
     suspend fun prepare(song: Song, px: Int = ROW_ART_PX) {
         val file = Downloads.fileFor(song.videoId)
-        if (file != null) {
-            pictureOfDownload(song.videoId, file)
-            return
-        }
+        if (file != null && pictureOfDownload(song.videoId, file)) return
         // A song from somewhere else keeps its own thumbnail, which the row draws as it is.
         val ref = song.thumbnailUrl?.takeIf(Subsonic::isCoverRef) ?: return
         keepServerCover(ref, px)
@@ -153,30 +162,38 @@ object LocalCovers {
 
     /**
      * Reads the picture inside [file] once, so the frames after it need no file I/O, and keeps the
-     * cover the download saved beside it when the file has none of its own.
+     * cover the download saved beside it when the file has none of its own. True when the song
+     * now has a cover of its own here; false when it has neither and the server is next.
      */
-    private suspend fun pictureOfDownload(videoId: String, file: File): Unit = withContext(Dispatchers.IO) {
-        if (_known.value[videoId] != null) return@withContext
-        val stamp = "$videoId:${file.length()}:${file.lastModified()}"
-        if (stamp in withoutPicture) return@withContext
-        reading.withLock {
-            if (_known.value[videoId] != null) return@withLock
-            val kept = dir?.let { File(it, hash(stamp)) }
-            val picture = uriOf(kept) ?: uriOf(kept?.let { write(pictureOf(file), it) })
-            val cover = picture ?: saved(videoId)
-            if (cover != null) {
-                _known.value = _known.value + (videoId to cover)
-                if (picture != null) prune(dir)
-            } else {
-                withoutPicture += stamp
+    private suspend fun pictureOfDownload(videoId: String, file: File): Boolean = withContext(Dispatchers.IO) {
+        if (_known.value[videoId] == null) {
+            val stamp = "$videoId:${file.length()}:${file.lastModified()}"
+            val readAt = withoutPicture[stamp]
+            if (readAt == null || System.currentTimeMillis() - readAt >= NO_PICTURE_RETRY_MS) {
+                reading.withLock {
+                    if (_known.value[videoId] == null) {
+                        val kept = dir?.let { File(it, hash(stamp)) }
+                        val picture = uriOf(kept) ?: uriOf(kept?.let { write(pictureOf(file), it) })
+                        val cover = picture ?: saved(videoId)
+                        if (cover != null) {
+                            _known.value = _known.value + (videoId to cover)
+                            withoutPicture.remove(stamp)
+                            if (picture != null) prune(dir)
+                        } else {
+                            withoutPicture[stamp] = System.currentTimeMillis()
+                        }
+                    }
+                }
             }
         }
+        _known.value[videoId] != null
     }
 
     /**
      * Keeps the cover [ref] names, at [px]'s size, from the listener's own server — once: a row
      * scrolled past again finds its copy and asks for nothing, and a server that didn't answer
-     * isn't asked again for a minute. Only called for a song that isn't downloaded.
+     * isn't asked again for a minute. Called for a song that isn't downloaded, and for a
+     * downloaded one whose file carries no picture and has none saved beside it.
      */
     private suspend fun keepServerCover(ref: String, px: Int) {
         val wanted = grade(px)
@@ -204,18 +221,51 @@ object LocalCovers {
     }
 
     /**
-     * The picture stored inside [audio] (an MP3's ID3 frame, a FLAC's picture block, an M4A's
-     * cover), or null when it has none or Android can't read it. Never touches the network.
+     * The picture stored inside [audio] (a FLAC's picture block, an MP3's ID3 APIC frame, an
+     * M4A's `covr`, an Ogg cover comment), or null when it has none. Read from the file's own
+     * tags rather than through Android's retriever, which reads nothing from the generic
+     * `.audio` name a download is stored under. Never touches the network.
      */
-    fun pictureOf(audio: File): ByteArray? = runCatching {
-        val retriever = MediaMetadataRetriever()
-        try {
-            retriever.setDataSource(audio.path)
-            retriever.embeddedPicture
-        } finally {
-            runCatching { retriever.release() }
+    fun pictureOf(audio: File): ByteArray? {
+        val picture = EmbeddedPicture.of(audio)
+        // A file that carries no picture is worth a line: its container, size and first bytes
+        // say whether the download is what it claims to be.
+        if (picture == null && audio.length() > 0) {
+            Log.w(TAG, "No picture in ${audio.name}: ${DownloadAudio.codec(audio) ?: "unknown"} container, " +
+                "${audio.length()} bytes, starts ${head(audio)}")
         }
-    }.onFailure { Log.w(TAG, "Couldn't read the picture inside ${audio.name}", it) }.getOrNull()?.takeIf { it.isNotEmpty() }
+        return picture
+    }
+
+    /**
+     * Whether [picture] begins like an image this phone can draw. A server that answers with an
+     * error page, or with nothing at all, hasn't sent a cover: keeping that as one would leave a
+     * song showing a broken picture for good.
+     */
+    internal fun isPicture(picture: ByteArray?): Boolean {
+        if (picture == null || picture.size < 4) return false
+        fun at(i: Int) = picture[i].toInt() and 0xFF
+        return when {
+            at(0) == 0xFF && at(1) == 0xD8 && at(2) == 0xFF -> true                       // JPEG
+            at(0) == 0x89 && at(1) == 0x50 && at(2) == 0x4E && at(3) == 0x47 -> true      // PNG
+            at(0) == 0x47 && at(1) == 0x49 && at(2) == 0x46 -> true                       // GIF
+            at(0) == 0x42 && at(1) == 0x4D -> true                                        // BMP
+            picture.size >= 12 && at(0) == 0x52 && at(1) == 0x49 && at(2) == 0x46 && at(3) == 0x46 &&
+                at(8) == 0x57 && at(9) == 0x45 && at(10) == 0x42 && at(11) == 0x50 -> true // WebP
+            // HEIF and AVIF: an ISO media file, whose brand says which.
+            picture.size >= 12 && at(4) == 0x66 && at(5) == 0x74 && at(6) == 0x79 && at(7) == 0x70 -> true
+            else -> false
+        }
+    }
+
+    /** [file]'s first twelve bytes as hex: as much as says what a container is. */
+    private fun head(file: File): String = runCatching {
+        file.inputStream().use { input ->
+            val bytes = ByteArray(12)
+            val read = input.read(bytes)
+            if (read <= 0) "" else (0 until read).joinToString(" ") { "%02x".format(bytes[it].toInt() and 0xFF) }
+        }
+    }.getOrDefault("")
 
     /** Keeps [picture] at [target]; the file when it was written, null when there was nothing to write. */
     fun write(picture: ByteArray?, target: File): File? {

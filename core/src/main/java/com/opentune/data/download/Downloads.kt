@@ -145,7 +145,7 @@ object Downloads {
     private fun finished(m: Map<String, DownloadEntry>) = m.values.filter { it.state == DownloadState.DONE }
 
     @OptIn(FlowPreview::class)
-    fun init(context: Context) {
+    fun init(context: Context, backfillArt: Boolean = false) {
         val d = File(context.filesDir, "downloads").apply { mkdirs() }
         dir = d
         val f = com.opentune.data.SavedFile(File(d, "index.json"), "Downloads").also { saved = it }
@@ -160,6 +160,11 @@ object Downloads {
             _entries.drop(1).onEach { f.dirty = true }.debounce(500).collect { map ->
                 runCatching { f.write(json.encodeToString(serializer, map)) }
             }
+        }
+        // Not on a watch, which reads no covers: the pictures kept beside the files that missed one.
+        if (backfillArt) scope.launch {
+            delay(BACKFILL_DELAY_MS)
+            runCatching { backfillMissingArt() }
         }
         watchNetwork(context.applicationContext)
     }
@@ -230,6 +235,49 @@ object Downloads {
 
     fun artFor(videoId: String): File? =
         _entries.value[videoId]?.takeIf { it.state == DownloadState.DONE }?.artPath?.let(::File)?.takeIf { it.exists() }
+
+    /**
+     * Gives the finished downloads that have no cover beside their file the one they should have
+     * had: the picture inside the song's own file, and only when that file carries none, the cover
+     * the listener's own server sends for it. Downloads finished by a version that read the
+     * picture through Android's retriever, which found none in a hi-res FLAC, keep none or an
+     * empty one; this fills those in once, at start. Nothing else is ever fetched from, and a
+     * cover the server doesn't answer with simply stays missing until the next start.
+     */
+    suspend fun backfillMissingArt() = withContext(Dispatchers.IO) {
+        val online = AppSettings.isOnline() && Subsonic.server.value != null
+        // A cover kept in this pass, by cover address: an album's downloads ask for its picture once.
+        val keptByRef = mutableMapOf<String, File>()
+        for (entry in doneNow()) {
+            if (artIsValid(entry.artPath)) continue
+            val audio = entry.path?.let(::File)?.takeIf { it.isFile && it.length() > 0 } ?: continue
+            val folder = audio.parentFile ?: continue
+            val ref = entry.song.thumbnailUrl?.takeIf(Subsonic::isCoverRef)
+            val picture = com.opentune.data.covers.LocalCovers.pictureOf(audio)
+                ?: ref?.let(keptByRef::get)?.let { runCatching { it.readBytes() }.getOrNull() }
+                ?: if (online && ref != null) runCatching { Subsonic.cover(ref, PLAYER_ART_PX) }.getOrNull() else null
+            if (picture == null || !com.opentune.data.covers.LocalCovers.isPicture(picture)) continue
+            val kept = com.opentune.data.covers.LocalCovers.write(picture, File(folder, "${entry.song.videoId}.jpg")) ?: continue
+            if (ref != null) keptByRef[ref] = kept
+            setArtPath(entry.song.videoId, kept.path)
+        }
+    }
+
+    /** Whether [artPath] names a picture on this phone, rather than nothing or a file that never was one. */
+    private fun artIsValid(artPath: String?): Boolean {
+        val file = artPath?.let(::File)?.takeIf { it.isFile && it.length() > 0 } ?: return false
+        val head = ByteArray(12)
+        val read = runCatching { file.inputStream().use { it.read(head) } }.getOrDefault(-1)
+        return read > 0 && com.opentune.data.covers.LocalCovers.isPicture(head.copyOf(read))
+    }
+
+    /** Notes where a finished download's cover is kept, for the lists and the player to find it. */
+    private fun setArtPath(videoId: String, artPath: String) {
+        _entries.update { entries ->
+            val entry = entries[videoId] ?: return@update entries
+            if (entry.artPath == artPath) entries else entries + (videoId to entry.copy(artPath = artPath))
+        }
+    }
 
     fun loudnessFor(videoId: String): Double? = _entries.value[videoId]?.loudnessDb
 
@@ -546,6 +594,8 @@ object Downloads {
 
     private fun workName(videoId: String) = "download:$videoId"
     private const val TAG = "downloads"
+    /** How long after start the covers missed by earlier downloads are filled in. */
+    private const val BACKFILL_DELAY_MS = 3_000L
 }
 
 /** Fetches one track's audio (and cover) into app storage, with progress. */
@@ -805,9 +855,16 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         url ?: return null
         Http.client.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (!r.isSuccessful) return null
-            file.outputStream().use { out -> r.body?.byteStream()?.copyTo(out) }
+            val type = r.header("Content-Type").orEmpty().lowercase()
+            if (type.isNotEmpty() && !type.startsWith("image/")) return null
+            val body = r.body ?: return null
+            if (body.contentLength() > MAX_ART_BYTES) return null
+            // A body that's empty, or starts like a page rather than a picture, is no cover: it's
+            // not kept, so the song doesn't go on showing a file that never was an image.
+            val picture = body.bytes().takeIf { it.size in 1..MAX_ART_BYTES } ?: return null
+            if (!com.opentune.data.covers.LocalCovers.isPicture(picture)) return null
+            return com.opentune.data.covers.LocalCovers.write(picture, file)
         }
-        return file
     }
 
     /** How a server's own file is labelled: its type ("Navidrome"), or a plain name when it doesn't say. */
@@ -850,6 +907,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         private const val SAAVN_KBPS = 320
         /** Songs downloading at once, across the whole queue. */
         private val songsAtOnce = Semaphore(3)
+        /** Past this a cover a server sent isn't believed to be one, and isn't read into memory. */
+        private const val MAX_ART_BYTES = 32L * 1024 * 1024
     }
 }
 

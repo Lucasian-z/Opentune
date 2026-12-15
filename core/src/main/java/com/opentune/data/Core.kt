@@ -90,7 +90,7 @@ object Core {
         com.opentune.data.covers.LocalCovers.init(app)
         com.opentune.data.library.ServerSongsCache.init(app)
         LibraryStore.init(app)
-        Downloads.init(app)
+        Downloads.init(app, backfillArt = form != "watch")
         com.opentune.data.lyrics.LyricsDisk.init(app)
         com.opentune.data.lossless.SaavnMatches.init(app)
         com.opentune.playback.PreloadPlanner.init(app)
