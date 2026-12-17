@@ -297,7 +297,8 @@ internal fun AddRow(song: Song, added: Boolean, progress: com.opentune.data.spot
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(song.thumbnailUrl.artworkAt(ROW_ART_PX), Modifier.size(48.dp), AppShapes.small)
+        val covers = com.opentune.ui.components.rememberSongCovers(song)
+        Artwork(covers.firstOrNull(), Modifier.size(48.dp), AppShapes.small, fallbacks = covers.drop(1))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(song.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
