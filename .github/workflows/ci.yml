@@ -257,8 +257,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            package: :desktop:packageDeb :desktop:packageRpm
           - os: windows-latest
             package: :desktop:packageMsi :desktop:packageExe
           - os: macos-latest
