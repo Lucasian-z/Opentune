@@ -2263,6 +2263,8 @@ fun PlayerLayout(
                                                     )
                                                 }
                                             } else null,
+                                            playMode = state.playMode,
+                                            onPlayMode = actions.setPlayMode,
                                         )
                                         if (!state.ui.hideVolumeBar && !minimal && roomy) VolumeBar(
                                             Modifier.padding(vertical = 4.dp).swipeRegion(swipeRegions, "volume")

@@ -79,3 +79,18 @@ object ServerSongsCache {
 
     private const val SAVE_DELAY_MS = 1_200L
 }
+
+/**
+ * [items] in the order the server lists their songs in [kept], the list it last handed over
+ * ([ServerSongsCache]): the ones it has, in its own order, then the ones it doesn't, in the
+ * order [items] came in. "All songs" and Downloads both read the library this way, so the
+ * same songs sit in the same places on each.
+ */
+fun <T> List<T>.inServerOrder(kept: List<Song>, id: (T) -> String): List<T> {
+    if (kept.isEmpty() || isEmpty()) return this
+    val place = HashMap<String, Int>(kept.size)
+    kept.forEachIndexed { i, song -> if (song.videoId !in place) place[song.videoId] = i }
+    if (place.isEmpty()) return this
+    // sortedBy is stable, so songs the server's list doesn't name keep their own order, after it.
+    return sortedBy { place[id(it)] ?: Int.MAX_VALUE }
+}

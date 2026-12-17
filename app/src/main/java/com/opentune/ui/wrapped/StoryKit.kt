@@ -1,6 +1,6 @@
 package com.opentune.ui.wrapped
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -44,13 +44,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -65,7 +64,6 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.materialkolor.hct.Hct
-import com.opentune.ui.components.markPath
 import com.opentune.ui.theme.AppIcons
 import com.opentune.ui.theme.Icon
 import com.opentune.ui.theme.Text
@@ -91,11 +89,13 @@ internal fun NameRow(label: String, modifier: Modifier = Modifier, size: TextUni
     val k = size.value / 14f
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = type(size, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        val mark = remember { markPath() }
-        Canvas(Modifier.size(width = 20.dp * k, height = 15.dp * k)) {
-            // The mark's own box in the icon's 108-unit square: 27.8 to 80.3 across, 34.9 to 73.1 down.
-            val m = this.size.height / (73.1f - 34.9f)
-            translate(-27.8f * m, -34.9f * m) { scale(m, m, Offset.Zero) { drawPath(mark, Color.White) } }
+        // The app's icon itself, in the mark's old slot so the label and name sit as before.
+        Box(Modifier.size(width = 20.dp * k, height = 15.dp * k), contentAlignment = Alignment.Center) {
+            Image(
+                painterResource(com.opentune.R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                Modifier.size(15.dp * k),
+            )
         }
         Spacer(Modifier.width(6.dp * k))
         Text("Outro", style = type(size, FontWeight.SemiBold))

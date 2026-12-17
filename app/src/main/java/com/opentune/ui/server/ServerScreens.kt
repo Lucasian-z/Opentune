@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.opentune.data.download.ServerDownloads
+import com.opentune.data.library.inServerOrder
 import com.opentune.data.model.BrowseType
 import com.opentune.data.model.ROW_ART_PX
 import com.opentune.data.model.Song
@@ -369,7 +370,11 @@ fun ServerSongsScreen(contentPadding: PaddingValues, actions: SongActions, onBac
     var kept by remember(key) { mutableStateOf<List<Song>>(emptyList()) }
     LaunchedEffect(key) { kept = key?.let { com.opentune.data.library.ServerSongsCache.read(it) }.orEmpty() }
     val downloaded by com.opentune.data.download.Downloads.done.collectAsState(emptyList())
-    val local = remember(downloaded) { downloaded.map { it.song.toSong() } }
+    // The phone's own songs, in the server's order where its list is kept: the same source
+    // and the same order the Downloads page uses (see inServerOrder).
+    val local = remember(downloaded, kept) {
+        downloaded.sortedByDescending { it.addedAt }.map { it.song.toSong() }.inServerOrder(kept) { it.videoId }
+    }
 
     var songs by remember(key) { mutableStateOf<List<Song>>(emptyList()) }
     var page by remember(key) { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -387,11 +392,14 @@ fun ServerSongsScreen(contentPadding: PaddingValues, actions: SongActions, onBac
     }
     var sort by rememberSaveable(key) { mutableStateOf(SongSort.SERVER) }
     var sortOpen by remember { mutableStateOf(false) }
-    // What the page lists: the server's own list once any of it has arrived, else the copy
-    // kept from the last read, else the downloads. Only the chosen order re-sorts it.
+    // What the page lists: the server's own list once any of it has arrived. Offline, the
+    // list kept from the last read in the server's order, with every song on this phone the
+    // kept list doesn't name added after it — so nothing downloaded is missing, and the kept
+    // songs that aren't downloaded still show (a tap says they need the server). Only the
+    // chosen order re-sorts it.
     val listed = when {
         songs.isNotEmpty() -> songs
-        kept.isNotEmpty() -> kept
+        kept.isNotEmpty() -> (kept + local).distinctBy { it.videoId }
         else -> local
     }
     val shown = remember(listed, sort) { listed.sortedFor(sort) }
@@ -474,7 +482,7 @@ fun ServerSongsScreen(contentPadding: PaddingValues, actions: SongActions, onBac
                         if (listed.isEmpty()) "No server connected" else "No server connected — showing your downloads"
                     songs.isEmpty() && loading -> "Reading your server…"
                     // The server couldn't be read: the kept list (or the downloads) is what's here.
-                    songs.isEmpty() && kept.isNotEmpty() -> com.opentune.i18n.Tr.f("Offline — your server's list as last read ({0} songs)", kept.size)
+                    songs.isEmpty() && kept.isNotEmpty() -> com.opentune.i18n.Tr.f("Offline — your server's list as last read ({0} songs)", listed.size)
                     songs.isEmpty() -> com.opentune.i18n.Tr.t("Offline — showing your downloads")
                     else -> com.opentune.i18n.Tr.f("{0} songs", total ?: songs.size)
                 },

@@ -66,11 +66,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -78,18 +76,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
 import com.opentune.data.model.Song
 import com.opentune.lyrics.FloatingLyrics
 import com.opentune.data.recognize.Recognized
 import com.opentune.data.recognize.Recognizer
 import com.opentune.ui.components.Artwork
 import com.opentune.ui.components.Haptics
-import com.opentune.ui.components.MARK_VIEWPORT
-import com.opentune.ui.components.markPath
 import com.opentune.ui.components.rememberHaptics
 import com.opentune.ui.theme.songAccents
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -344,13 +342,18 @@ private fun FoundCard(song: Recognized, finding: Boolean, onPlay: () -> Unit, on
 }
 
 /**
- * The button: a glowing disc with the mark in it. Listening, rings spread
+ * The button: a glowing disc with the app's icon in it. Listening, rings spread
  * from it, its edge ripples with how loud it is, and its colours turn
  * slowly; at rest it breathes.
  */
 @Composable
 internal fun ListenOrb(listening: Boolean, level: () -> Float, modifier: Modifier, still: Boolean = false, onClick: () -> Unit) {
-    val mark = remember { markPath() }
+    val context = LocalContext.current
+    // The app's icon, drawn in the disc.
+    val icon = remember(context) {
+        ContextCompat.getDrawable(context, com.opentune.R.drawable.ic_launcher_foreground)!!
+            .toBitmap(128, 128).asImageBitmap()
+    }
     val (a, b) = songAccents()
     // With motion reduced it holds still: no turning colours, spreading rings or breathing,
     // and its edge doesn't ripple with the sound.
@@ -421,10 +424,12 @@ internal fun ListenOrb(listening: Boolean, level: () -> Float, modifier: Modifie
                 end = Offset(c.x - base * cos(angle0), c.y - base * sin(angle0)),
             ),
         )
-        // The mark, white, beating a little with the sound.
-        val markScale = base * 1.5f / MARK_VIEWPORT * (1f + 0.08f * l * o)
-        translate(c.x - MARK_VIEWPORT / 2f * markScale, c.y - MARK_VIEWPORT / 2f * markScale) {
-            scale(markScale, markScale, pivot = Offset.Zero) { drawPath(mark, Color.White) }
-        }
+        // The app's icon in the disc's middle, beating a little with the sound.
+        val side = base * 0.75f * (1f + 0.08f * l * o)
+        drawImage(
+            icon,
+            dstOffset = androidx.compose.ui.unit.IntOffset((c.x - side / 2f).roundToInt(), (c.y - side / 2f).roundToInt()),
+            dstSize = androidx.compose.ui.unit.IntSize(side.roundToInt(), side.roundToInt()),
+        )
     }
 }

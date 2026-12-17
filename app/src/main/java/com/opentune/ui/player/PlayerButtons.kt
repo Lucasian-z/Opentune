@@ -57,6 +57,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -64,6 +67,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.opentune.data.settings.ControlStyle
+import com.opentune.playback.PlayMode
+import com.opentune.ui.theme.AppIcons
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -99,6 +104,8 @@ fun PlayerControls(
     progress: () -> Float = { 0f },
     onRewind10: (() -> Unit)? = null,
     onFastForward30: (() -> Unit)? = null,
+    playMode: PlayMode = PlayMode.SEQUENTIAL,
+    onPlayMode: (PlayMode) -> Boolean = { true },
 ) {
     var nextRolls by remember { mutableIntStateOf(0) }
     var previousRolls by remember { mutableIntStateOf(0) }
@@ -122,6 +129,7 @@ fun PlayerControls(
         ExpressiveTransport(
             isPlaying, isBuffering, aheadEnabled, animate, previousRolls, nextRolls, backSeconds, aheadSeconds,
             onBack = back, onPlayPause = playPause, onAhead = ahead, modifier = modifier,
+            playMode = playMode, onPlayMode = onPlayMode,
         )
         return
     }
@@ -131,6 +139,9 @@ fun PlayerControls(
         horizontalArrangement = if (style == ControlStyle.CAPSULE || style == ControlStyle.MORPH) Arrangement.Center else Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Play mode sits just left of back, as one more transport step; the same gap after
+        // forward keeps play/pause in the middle of the row.
+        PlayModeButton(playMode, onPlayMode, animate)
         when (style) {
             ControlStyle.ECHO -> {
                 BloomSkip(forward = false, previousRolls, enabled = true, animate, back, backSeconds)
@@ -162,7 +173,60 @@ fun PlayerControls(
                 MorphSkip(forward = true, nextRolls, aheadEnabled, animate, ahead, aheadSeconds)
             }
         }
+        Spacer(Modifier.width(52.dp))
     }
+}
+
+/**
+ * Play mode as one more transport step: in order, shuffled, the one song again, or roaming.
+ * A tap steps to the next one and says which is on.
+ */
+@Composable
+private fun PlayModeButton(playMode: PlayMode, onPlayMode: (PlayMode) -> Boolean, animate: Boolean) {
+    val context = LocalContext.current
+    val haptics = com.opentune.ui.components.rememberHaptics()
+    val interaction = remember { MutableInteractionSource() }
+    val press = pressAmount(interaction.collectIsPressedAsState().value, animate)
+    val said = playModeSaid(playMode)
+    Box(
+        Modifier.size(52.dp).drawBloom(press, MaterialTheme.colorScheme.onSurface, 0f)
+            .button(interaction, true, said) {
+                haptics.tick()
+                val next = PlayMode.entries[(playMode.ordinal + 1) % PlayMode.entries.size]
+                if (!onPlayMode(next) && next == PlayMode.ROAM) {
+                    com.opentune.data.Pills.info("Nothing played or liked yet to roam", context)
+                } else {
+                    com.opentune.data.Pills.info(playModeSaid(next), context)
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            ImageVector.vectorResource(
+                when (playMode) {
+                    PlayMode.SEQUENTIAL -> AppIcons.FormatListBulleted
+                    PlayMode.SHUFFLE -> AppIcons.Shuffle
+                    PlayMode.REPEAT_ONE -> AppIcons.RepeatOne
+                    PlayMode.ROAM -> AppIcons.Explore
+                },
+            ),
+            said,
+            Modifier.size(28.dp).graphicsLayer {
+                val s = 1f - 0.16f * press
+                scaleX = s
+                scaleY = s
+            },
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+        )
+    }
+}
+
+/** How the mode button names [playMode], both to a screen reader and in the pill it shows. */
+internal fun playModeSaid(playMode: PlayMode): String = when (playMode) {
+    PlayMode.SEQUENTIAL -> "Play mode: in order"
+    PlayMode.SHUFFLE -> "Play mode: shuffle"
+    PlayMode.REPEAT_ONE -> "Play mode: repeat one"
+    PlayMode.ROAM -> "Play mode: roam"
 }
 
 /** How far a press has gone, 0 to 1, springing in under the finger and easing back out. */

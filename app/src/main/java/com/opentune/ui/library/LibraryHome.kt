@@ -93,6 +93,8 @@ import com.opentune.data.download.DownloadState
 import com.opentune.data.download.Downloads
 import com.opentune.data.history.History
 import com.opentune.data.library.LibraryStore
+import com.opentune.data.library.ServerSongsCache
+import com.opentune.data.library.inServerOrder
 import com.opentune.data.library.PlaylistLinks
 import com.opentune.data.library.PlaylistSync
 import com.opentune.data.library.LikedSync
@@ -1343,13 +1345,22 @@ private fun SaveToAccountDialog(name: String, onDismiss: () -> Unit, onSave: (Pl
     )
 }
 
-/** Songs saved for offline listening, newest first, including ones still on their way; and the playlists downloaded whole. */
+/** Songs saved for offline listening in the server's order, including ones still on their way; and the playlists downloaded whole. */
 @Composable
 fun DownloadsScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () -> Unit, onOpenList: (String) -> Unit = {}) {
     val context = LocalContext.current
     val entries by Downloads.entries.collectAsState()
     val downloadedLists by com.opentune.data.download.DownloadedLists.lists.collectAsState()
-    val list = remember(entries) { entries.values.sortedByDescending { it.addedAt } }
+    val server by Subsonic.server.collectAsState()
+    // The server's list as last read: the order both this page and All songs show songs in.
+    val serverKey = server?.let { "${it.url}|${it.user}" }
+    var kept by remember(serverKey) { mutableStateOf<List<Song>>(emptyList()) }
+    LaunchedEffect(serverKey) { kept = serverKey?.let { ServerSongsCache.read(it) }.orEmpty() }
+    val list = remember(entries, kept) {
+        // The server's own order, never the download time (see inServerOrder); only songs its
+        // list doesn't name keep their place by newest first, at the end.
+        entries.values.sortedByDescending { it.addedAt }.inServerOrder(kept) { it.song.videoId }
+    }
     val ready = remember(list) { list.filter { it.state == DownloadState.DONE }.map { it.song.toSong() } }
     // Lists downloaded whole with something of theirs still here, and playlists more than five
     // of whose songs were downloaded one by one; with how many are on the phone.
