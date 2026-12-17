@@ -247,11 +247,17 @@ class PlayerFlowTest {
             waitFor(3_000, "playing") { device.frames > 9_600 }
             // The stall is noticed, as an error, and the song carries on from its other source where it was.
             waitFor(15_000, "the other source asked for") { asked.get() >= 2 }
+            // Where the run had got to when that source was asked for: it picks up from there, not
+            // from the top. How much audio a decoder accepts before it rejects the truncated FLAC is
+            // its own business and differs between platforms (Windows can reject the first frame
+            // where others decode a second or two), so the exact millisecond isn't what's asserted —
+            // only that the song never goes back to the beginning on the way to its other source.
+            val atSwap = Player.positionMs()
             val before = device.frames
             waitFor(3_000, "sound again") { device.frames > before + 24_000 }
             assertNull(Player.error.value)
             assertEquals(tone.videoId, Player.current?.videoId)
-            assertTrue("at ${Player.positionMs()} ms", Player.positionMs() > 1_000)
+            assertTrue("fell back to ${Player.positionMs()} ms from $atSwap ms", Player.positionMs() >= atSwap - 100)
         }
     }
 
