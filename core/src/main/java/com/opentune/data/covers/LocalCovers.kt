@@ -7,6 +7,7 @@ import com.opentune.data.download.Downloads
 import com.opentune.data.library.LibraryArtwork
 import com.opentune.data.model.ROW_ART_PX
 import com.opentune.data.model.Song
+import com.opentune.data.model.artworkAt
 import com.opentune.data.settings.AppSettings
 import com.opentune.data.subsonic.Subsonic
 import java.io.File
@@ -100,6 +101,29 @@ object LocalCovers {
 
     /** The cover [song] has on this phone right now, or null when it has none yet. */
     fun current(song: Song, px: Int = ROW_ART_PX): String? = current(song.videoId, song.thumbnailUrl, px)
+
+    /**
+     * Every address [song]'s cover can be drawn from, best first — the same list for a list row,
+     * the player, the mini bar and the media session, so none of them can end up without a cover
+     * another has: the copy this phone holds ([current], at [px]'s size or the other one), then
+     * the listener's own server's cover, then the copy kept at the other size. A downloaded song's
+     * own picture always leads; a song from somewhere else keeps its own thumbnail last.
+     *
+     * A server song never falls outside its own server: the addresses after the local copy are
+     * that server's cover and the other size of the same copy, never a catalogue or a CDN.
+     */
+    fun covers(song: Song, px: Int = ROW_ART_PX): List<String> = buildList {
+        current(song, px)?.let(::add)
+        val address = song.thumbnailUrl
+        if (Subsonic.isCoverRef(address)) {
+            // The app's image loader turns the reference into this server's getCoverArt address.
+            address?.let(::add)
+            val other = if (grade(px) == SMALL_PX) LARGE_PX else SMALL_PX
+            current(song, other)?.let(::add)
+        } else if (!Subsonic.isSubsonic(song.videoId)) {
+            address?.artworkAt(px)?.let(::add)
+        }
+    }.distinct()
 
     /**
      * As [current], for a song known only by its id and its stored [thumbnailUrl]: the picture

@@ -86,7 +86,6 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.opentune.data.model.BrowseType
 import com.opentune.data.model.CARD_ART_PX
-import com.opentune.data.model.HEADER_ART_PX
 import com.opentune.data.model.ROW_ART_PX
 import com.opentune.data.model.Song
 import com.opentune.data.download.DownloadState
@@ -104,16 +103,13 @@ import com.opentune.ui.theme.AppIcons
 
 /**
  * Every address a song's cover can be drawn from, best first, read the same way wherever the
- * song is shown — a list row, the song sheet, the preview it lifts out. The first is the copy
- * this phone holds: the picture inside a downloaded file, the cover its download saved, a
- * cover the listener's own server sent on an earlier visit, or one [com.opentune.data.covers.LocalCovers]
- * kept from it. After it comes the server's own cover at this size, the address the song's
- * page has always drawn (its cover reference, which the app's image loader turns into the
- * server's `getCoverArt` address), and then the copy kept at the other size.
- *
- * A downloaded song never falls outside its own server: the covers after the first are that
- * same server's. Only a song with no cover anywhere shows a placeholder. [Artwork] walks the
- * list in order, so a stale copy on the phone can't hide a cover the song's page shows.
+ * song is shown — a list row, the song sheet, the preview it lifts out, the player and the mini
+ * bar. [com.opentune.data.covers.LocalCovers.covers] holds the order: the copy this phone holds
+ * (a downloaded file's own picture, the cover its download saved, a cover the server sent, one
+ * [com.opentune.data.covers.LocalCovers] kept from it), then the listener's own server's cover at
+ * this size, then the copy kept at the other size. A server song never falls outside its own
+ * server; only a song with no cover anywhere shows a placeholder. [Artwork] walks the list in
+ * order, so a stale copy on the phone can't hide a cover the song's page shows.
  */
 @Composable
 fun rememberSongCovers(song: Song, px: Int = ROW_ART_PX): List<String> {
@@ -122,18 +118,7 @@ fun rememberSongCovers(song: Song, px: Int = ROW_ART_PX): List<String> {
         com.opentune.data.covers.LocalCovers.prepare(song, px)
     }
     return remember(song.videoId, song.thumbnailUrl, known, px) {
-        buildList {
-            com.opentune.data.covers.LocalCovers.current(song, px)?.let(::add)
-            val address = song.thumbnailUrl
-            if (com.opentune.data.subsonic.Subsonic.isCoverRef(address)) {
-                // Coil's mapper turns the cover reference into the server's own cover address.
-                address?.let(::add)
-                val other = if (px <= ROW_ART_PX) HEADER_ART_PX else ROW_ART_PX
-                com.opentune.data.covers.LocalCovers.current(song, other)?.let(::add)
-            } else {
-                address.artworkAt(px)?.let(::add)
-            }
-        }.distinct()
+        com.opentune.data.covers.LocalCovers.covers(song, px)
     }
 }
 

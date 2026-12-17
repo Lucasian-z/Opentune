@@ -6,40 +6,46 @@ import com.opentune.data.model.artworkAt
 import com.opentune.data.subsonic.Subsonic
 
 /**
- * One high-resolution image per playing track, even if metadata arrives again
- * later. The one exception is [better]: a sharper catalogue cover found for
- * this very track while it plays, which replaces the first image once.
- *
- * A song from the listener's own server only ever shows a cover this phone
- * holds (see [LocalCovers]): the picture in a downloaded file, or the one the
- * server sent and the phone kept. It's never a catalogue cover, and until one
- * of those is here the player shows its placeholder rather than fetching one
- * from anywhere else.
+ * One image per playing track, even if metadata arrives again later, chosen from the same
+ * ordered addresses a list row and the song sheet read ([LocalCovers.covers]): the copy this
+ * phone holds (a downloaded file's own picture, the cover its download saved, a cover the
+ * server sent), then the listener's own server's cover, then the copy kept at the other size.
+ * Whichever of those is there is drawn, so a cover a list shows is never missing here because
+ * only a smaller size was kept. The one exception to "one image" is [better]: a sharper
+ * catalogue cover found for this very track while it plays, which replaces the first image
+ * once — and never for a song from the listener's own server, which shows nothing but its own
+ * server's and the phone's own copies.
  */
 class PlaybackArtwork(
-    // A catalogue cover found before isn't started with: it comes as [better] once it has
-    // loaded, as a link that no longer worked left the player with no cover at all.
-    private val preferred: (Song) -> String? = { song -> LocalCovers.current(song, PLAYER_ART_PX) },
+    /**
+     * Every address this phone can draw [song]'s cover from, best first — the same list a list
+     * row, the mini bar, the media session and the song sheet use ([LocalCovers.covers]).
+     */
+    private val candidates: (Song) -> List<String> = { song -> LocalCovers.covers(song, PLAYER_ART_PX) },
 ) {
     private var id: String? = null
     private var url: String? = null
     private var upgraded = false
     fun choose(song: Song, better: String? = null): String? {
         val server = Subsonic.isSubsonic(song.videoId)
-        val here = preferred(song)?.takeIf { it.isNotBlank() }
+        val here = candidates(song).filter { it.isNotBlank() }
         if (id != song.videoId || url == null) {
             id = song.videoId
             upgraded = false
-            url = here ?: if (server) null else song.thumbnailUrl.artworkAt(PLAYER_ART_PX)
-        } else if (here != null && here != url && url!!.startsWith("file:") && here.startsWith("file:")) {
-            // A sharper copy of this phone's own picture, kept after the song started — the
-            // player's size beside the one a list row asked for. The song keeps its picture;
-            // only the copy drawn changes.
-            url = here
+            // The same addresses a row reads, and the song's own stored cover last — for a song
+            // from the listener's own server that's the server's cover address, which the image
+            // loader and the media session both resolve; for any other song, its own thumbnail.
+            url = here.firstOrNull() ?: song.thumbnailUrl.artworkAt(PLAYER_ART_PX)
+        } else {
+            // A copy this phone holds that has arrived since the song started takes over the
+            // server address the player began with, and a sharper copy of the phone's own
+            // picture takes over the smaller one. Both are the same song's cover.
+            val local = here.firstOrNull { it.startsWith("file:") }
+            if (local != null && local != url) url = local
         }
         // A downloaded song's own saved cover stays: it's what was kept with the file.
         if (better != null && !upgraded && url?.startsWith("file:") != true) {
-            // A server song's cover is read from this phone alone, never fetched for it.
+            // A catalogue cover never replaces a server song's own; only the phone's own copy may.
             if (!server || better.startsWith("file:")) {
                 upgraded = true
                 url = better.artworkAt(PLAYER_ART_PX)

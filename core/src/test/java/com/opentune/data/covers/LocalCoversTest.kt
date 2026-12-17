@@ -91,6 +91,24 @@ class LocalCoversTest {
     }
 
     @Test
+    fun aServerSongsCoversListEverySourceRowsAndThePlayerCanUse() = runBlocking {
+        LocalCovers.init(app)
+        var asked = 0
+        LocalCovers.fetchCover = { _, _ -> asked++; picture }
+        val song = Song("subsonic:tr-51", "Song", "Band", "subsonic://cover/al-51")
+        // Nothing on the phone yet: the server's own cover address is still offered, as the page draws it.
+        assertEquals(listOf("subsonic://cover/al-51"), LocalCovers.covers(song))
+        LocalCovers.prepare(song)
+        val cover = LocalCovers.current(song)
+        assertNotNull(cover)
+        // The phone's copy first, then the same server's address.
+        assertEquals(listOf(cover, "subsonic://cover/al-51"), LocalCovers.covers(song))
+        // The player asks for its size, and the row-sized copy still answers: no empty list.
+        assertEquals(cover, LocalCovers.covers(song, 1200).first())
+        assertEquals(1, asked)
+    }
+
+    @Test
     fun thePlayerAsksForASharperCoverThanARow() {
         assertEquals(LocalCovers.SMALL_PX, LocalCovers.grade(160))
         assertEquals(LocalCovers.LARGE_PX, LocalCovers.grade(1200))
