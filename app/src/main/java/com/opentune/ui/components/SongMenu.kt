@@ -167,7 +167,7 @@ fun SongMenuSheet(
         // the title under it, who it's by in spaced capitals.
         if (!menuAsPage && posterLayout()) Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val frame = AppShapes.medium
-            Artwork(song.thumbnailUrl.artworkAt(ROW_ART_PX * 3), Modifier.size(132.dp)
+            Artwork(rememberSongCover(song, ROW_ART_PX * 3), Modifier.size(132.dp)
                 .shadow(18.dp, frame, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f)), shape = frame)
             Text(song.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 16.dp))
@@ -175,7 +175,7 @@ fun SongMenuSheet(
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
         }
         else if (!menuAsPage) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(song.thumbnailUrl.artworkAt(ROW_ART_PX), Modifier.size(56.dp))
+            Artwork(rememberSongCover(song), Modifier.size(56.dp))
             Spacer(Modifier.size(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(song.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

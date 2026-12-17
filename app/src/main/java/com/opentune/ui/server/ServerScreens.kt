@@ -391,6 +391,8 @@ fun ServerSongsScreen(contentPadding: PaddingValues, actions: SongActions, onBac
         total = if (current == null) null else runCatching { com.opentune.ui.libraryhome.LibraryData.stats().songs }.getOrNull()
     }
     var sort by rememberSaveable(key) { mutableStateOf(SongSort.SERVER) }
+    // The chosen field's direction: tapping the chosen one again turns it around.
+    var sortAscending by rememberSaveable(key) { mutableStateOf(true) }
     var sortOpen by remember { mutableStateOf(false) }
     // What the page lists: the server's own list once any of it has arrived. Offline, the
     // list kept from the last read in the server's order, with every song on this phone the
@@ -402,7 +404,7 @@ fun ServerSongsScreen(contentPadding: PaddingValues, actions: SongActions, onBac
         kept.isNotEmpty() -> (kept + local).distinctBy { it.videoId }
         else -> local
     }
-    val shown = remember(listed, sort) { listed.sortedFor(sort) }
+    val shown = remember(listed, sort, sortAscending) { listed.sortedFor(sort, sortAscending) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
     LaunchedEffect(key, page, retry) {
@@ -445,15 +447,23 @@ fun ServerSongsScreen(contentPadding: PaddingValues, actions: SongActions, onBac
                         GlassIconButton(ImageVector.vectorResource(AppIcons.Sort), "Sort these songs", { sortOpen = true })
                         androidx.compose.material3.DropdownMenu(sortOpen, { sortOpen = false }) {
                             SongSort.entries.forEach { option ->
+                                val chosen = option == sort
                                 androidx.compose.material3.DropdownMenuItem(
                                     text = {
                                         Text(
-                                            option.label,
-                                            color = if (option == sort) MaterialTheme.colorScheme.primary
+                                            // The arrow on the chosen field says which way it runs now.
+                                            option.label + if (chosen) (if (sortAscending) " ↑" else " ↓") else "",
+                                            color = if (chosen) MaterialTheme.colorScheme.primary
                                             else MaterialTheme.colorScheme.onSurface,
                                         )
                                     },
-                                    onClick = { sort = option; sortOpen = false },
+                                    onClick = {
+                                        if (chosen) sortAscending = !sortAscending
+                                        else {
+                                            sort = option
+                                            sortAscending = option.ascendingByDefault
+                                        }
+                                    },
                                 )
                             }
                         }

@@ -2263,8 +2263,7 @@ fun PlayerLayout(
                                                     )
                                                 }
                                             } else null,
-                                            playMode = state.playMode,
-                                            onPlayMode = actions.setPlayMode,
+                                            leading = { PlayModeButton(state.playMode, actions.setPlayMode) },
                                         )
                                         if (!state.ui.hideVolumeBar && !minimal && roomy) VolumeBar(
                                             Modifier.padding(vertical = 4.dp).swipeRegion(swipeRegions, "volume")
@@ -3658,4 +3657,66 @@ private fun Modifier.quietTap(label: String, onClick: () -> Unit): Modifier {
     return this
         .graphicsLayer { alpha = dim }
         .clickable(interactionSource = source, indication = null, onClickLabel = label, onClick = onClick)
+}
+
+/**
+ * The play mode beside the transport: in order, shuffled, the one song again, or roaming.
+ * A tap steps to the next one and a pill says which is on; the Material look gives it a tonal
+ * square, as the buttons it leads have.
+ */
+@Composable
+private fun PlayModeButton(
+    playMode: com.opentune.playback.PlayMode,
+    onPlayMode: (com.opentune.playback.PlayMode) -> Boolean,
+) {
+    val context = LocalContext.current
+    val haptics = com.opentune.ui.components.rememberHaptics()
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.88f else 1f, label = "modeScale")
+    val expressive = com.opentune.ui.theme.expressiveLook()
+    val scheme = MaterialTheme.colorScheme
+    val ink = if (expressive) scheme.onPrimaryContainer else scheme.onSurface.copy(alpha = 0.9f)
+    val said = modeSaid(playMode)
+    Box(
+        Modifier
+            .size(52.dp)
+            .then(if (expressive) Modifier.clip(RoundedCornerShape(28.dp)).background(scheme.primaryContainer) else Modifier)
+            .clickable(
+                interactionSource = interaction,
+                indication = if (expressive) androidx.compose.material3.ripple(color = ink) else null,
+                onClickLabel = said,
+            ) {
+                haptics.tick()
+                val next = com.opentune.playback.PlayMode.entries[(playMode.ordinal + 1) % com.opentune.playback.PlayMode.entries.size]
+                if (!onPlayMode(next) && next == com.opentune.playback.PlayMode.ROAM) {
+                    com.opentune.data.Pills.info("Nothing played or liked yet to roam", context)
+                } else {
+                    com.opentune.data.Pills.info(modeSaid(next), context)
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            ImageVector.vectorResource(
+                when (playMode) {
+                    com.opentune.playback.PlayMode.SEQUENTIAL -> AppIcons.FormatListBulleted
+                    com.opentune.playback.PlayMode.SHUFFLE -> AppIcons.Shuffle
+                    com.opentune.playback.PlayMode.REPEAT_ONE -> AppIcons.RepeatOne
+                    com.opentune.playback.PlayMode.ROAM -> AppIcons.Explore
+                },
+            ),
+            null,
+            Modifier.size(28.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+            tint = ink,
+        )
+    }
+}
+
+/** How the play mode button names [playMode], both to a screen reader and in the pill it shows. */
+private fun modeSaid(playMode: com.opentune.playback.PlayMode): String = when (playMode) {
+    com.opentune.playback.PlayMode.SEQUENTIAL -> "Play mode: in order"
+    com.opentune.playback.PlayMode.SHUFFLE -> "Play mode: shuffle"
+    com.opentune.playback.PlayMode.REPEAT_ONE -> "Play mode: repeat one"
+    com.opentune.playback.PlayMode.ROAM -> "Play mode: roam"
 }

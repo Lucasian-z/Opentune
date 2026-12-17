@@ -3,6 +3,7 @@
 // here so the shared file builds, with the phone's signature.
 package com.opentune.ui.player
 
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
@@ -21,4 +22,5 @@ internal fun ExpressiveTransport(
     onPlayPause: () -> Unit,
     onAhead: () -> Unit,
     modifier: Modifier = Modifier,
+    leading: (@Composable RowScope.() -> Unit)? = null,
 ) = Unit

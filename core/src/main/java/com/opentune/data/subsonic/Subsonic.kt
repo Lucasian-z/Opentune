@@ -394,8 +394,13 @@ object Subsonic {
             thumbnailUrl = coverRef(o["coverArt"].string()),
             durationText = seconds?.let { com.opentune.data.model.durationTextOf(it * 1000) },
             albumName = o["album"].string(),
+            addedAt = o["created"].string()?.let(::addedAtMillis),
         )
     }
+
+    /** The server's `created` stamp, an ISO-8601 instant, as epoch milliseconds; null when unreadable. */
+    private fun addedAtMillis(text: String): Long? =
+        runCatching { java.time.OffsetDateTime.parse(text).toInstant().toEpochMilli() }.getOrNull()
 
     private fun album(e: JsonElement): Album {
         val o = e.obj()

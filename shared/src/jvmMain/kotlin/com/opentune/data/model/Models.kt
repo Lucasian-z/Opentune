@@ -94,6 +94,8 @@ data class Song(
     val queueTier: QueueTier = QueueTier.CONTEXT,
     /** The "Playing from" label of the list this entry was queued from, when it was queued from one. */
     val queueSource: String? = null,
+    /** When the listener's own server added this song to its library, as epoch ms, if it says. */
+    val addedAt: Long? = null,
 )
 
 /**

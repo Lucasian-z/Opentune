@@ -101,11 +101,13 @@ import androidx.compose.ui.res.vectorResource
 import com.opentune.ui.theme.AppIcons
 
 /**
- * A song row's cover at [px]. A downloaded song shows the picture inside its own file, or the
- * cover its download saved beside it; a song that isn't downloaded shows the cover the
- * listener's own server sends, kept on the phone from then on (see
- * [com.opentune.data.covers.LocalCovers]) — the only place one is ever fetched from. Only while
- * neither is here does the row draw its placeholder; a YouTube song keeps its own thumbnail.
+ * A song row's cover at [px], read the same way the song's own page reads it. A downloaded
+ * song shows the picture inside its own file, or the cover its download saved beside it; a
+ * song that isn't downloaded shows the cover the listener's own server sends, kept on the
+ * phone from then on (see [com.opentune.data.covers.LocalCovers]) — the only place one is
+ * ever fetched from. Until that copy is here, the row draws the same address the song's page
+ * draws, so a row never hides a cover the page shows. Only a song with no cover anywhere
+ * keeps its placeholder.
  */
 @Composable
 fun rememberSongCover(song: Song, px: Int = ROW_ART_PX): String? {
@@ -114,8 +116,7 @@ fun rememberSongCover(song: Song, px: Int = ROW_ART_PX): String? {
         com.opentune.data.covers.LocalCovers.prepare(song, px)
     }
     return remember(song.videoId, song.thumbnailUrl, known, px) {
-        com.opentune.data.covers.LocalCovers.current(song, px)
-            ?: if (com.opentune.data.subsonic.Subsonic.isSubsonic(song.videoId)) null else song.thumbnailUrl.artworkAt(px)
+        com.opentune.data.covers.LocalCovers.current(song, px) ?: song.thumbnailUrl.artworkAt(px)
     }
 }
 

@@ -41,8 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -51,8 +49,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.opentune.playback.PlayMode
-import com.opentune.ui.theme.AppIcons
 
 /*
  * The player's buttons in the Material look, after Material 3 Expressive's media player: one
@@ -92,13 +88,12 @@ internal fun ExpressiveTransport(
     onPlayPause: () -> Unit,
     onAhead: () -> Unit,
     modifier: Modifier = Modifier,
-    playMode: PlayMode = PlayMode.SEQUENTIAL,
-    onPlayMode: (PlayMode) -> Boolean = { true },
+    /** One more control at the back of the group, left of previous (see PlayerControls). */
+    leading: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val backPress = remember { MutableInteractionSource() }
     val playPress = remember { MutableInteractionSource() }
     val aheadPress = remember { MutableInteractionSource() }
-    val modePress = remember { MutableInteractionSource() }
     val backDown by backPress.collectIsPressedAsState()
     val playDown by playPress.collectIsPressedAsState()
     val aheadDown by aheadPress.collectIsPressedAsState()
@@ -112,8 +107,8 @@ internal fun ExpressiveTransport(
             val backWeight = groupWeight(1f, backDown, animate)
             val playWeight = groupWeight(1.7f, playDown, animate)
             val aheadWeight = groupWeight(1f, aheadDown, animate)
-            // Play mode leads the group, back to its left; the empty tail keeps play centred.
-            ExpressiveMode(playMode, onPlayMode, animate, modePress)
+            // The slot leads the group, back to its left; the empty tail keeps play centred.
+            leading?.invoke(this)
             ExpressiveSkip(
                 forward = false, rolls = previousRolls, enabled = true, animate = animate,
                 jumpSeconds = backSeconds, interaction = backPress, weight = backWeight, onClick = onBack,
@@ -123,68 +118,8 @@ internal fun ExpressiveTransport(
                 forward = true, rolls = nextRolls, enabled = aheadEnabled, animate = animate,
                 jumpSeconds = aheadSeconds, interaction = aheadPress, weight = aheadWeight, onClick = onAhead,
             )
-            Spacer(Modifier.weight(0.85f))
+            if (leading != null) Spacer(Modifier.weight(0.85f))
         }
-    }
-}
-
-/**
- * Play mode in the Material look: the same tonal square as the skips, leading the group.
- * A tap steps to the next mode and says which is on.
- */
-@Composable
-private fun RowScope.ExpressiveMode(
-    playMode: PlayMode,
-    onPlayMode: (PlayMode) -> Boolean,
-    animate: Boolean,
-    interaction: MutableInteractionSource,
-) {
-    val context = LocalContext.current
-    val haptics = com.opentune.ui.components.rememberHaptics()
-    val scheme = MaterialTheme.colorScheme
-    val pressed by interaction.collectIsPressedAsState()
-    val corner = animatedCorner(if (pressed) SKIP_PRESSED else SKIP_ROUND, animate)
-    val weight = groupWeight(0.85f, pressed, animate)
-    Box(
-        Modifier
-            .weight(weight.value)
-            .fillMaxHeight()
-            .graphicsLayer {
-                shape = RoundedCornerShape(corner.value)
-                clip = true
-            }
-            .background(scheme.primaryContainer)
-            .clickable(
-                interactionSource = interaction,
-                indication = androidx.compose.material3.ripple(color = scheme.onPrimaryContainer),
-            ) {
-                haptics.tick()
-                val next = PlayMode.entries[(playMode.ordinal + 1) % PlayMode.entries.size]
-                if (!onPlayMode(next) && next == PlayMode.ROAM) {
-                    com.opentune.data.Pills.info("Nothing played or liked yet to roam", context)
-                } else {
-                    com.opentune.data.Pills.info(playModeSaid(next), context)
-                }
-            }
-            .semantics {
-                role = Role.Button
-                contentDescription = playModeSaid(playMode)
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            ImageVector.vectorResource(
-                when (playMode) {
-                    PlayMode.SEQUENTIAL -> AppIcons.FormatListBulleted
-                    PlayMode.SHUFFLE -> AppIcons.Shuffle
-                    PlayMode.REPEAT_ONE -> AppIcons.RepeatOne
-                    PlayMode.ROAM -> AppIcons.Explore
-                },
-            ),
-            null,
-            Modifier.size(26.dp),
-            tint = scheme.onPrimaryContainer,
-        )
     }
 }
 
