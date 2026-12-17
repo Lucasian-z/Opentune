@@ -125,7 +125,7 @@ fun CassettePane(
                     .padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Artwork(song.thumbnailUrl.artworkAt(PLAYER_ART_PX), Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true), AppShapes.extraSmall)
+                com.opentune.ui.components.SongArtwork(song, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true), px = PLAYER_ART_PX, shape = AppShapes.extraSmall)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(song.title, color = INK, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -238,10 +238,11 @@ fun HaloPane(
                         .aspectRatio(16f / 9f)
                         .clip(AppShapes.large)
                 ) { videoSurface() }
-            } else Artwork(
-                song.thumbnailUrl.artworkAt(PLAYER_ART_PX),
+            } else com.opentune.ui.components.SongArtwork(
+                song,
                 Modifier.fillMaxSize(0.68f).graphicsLayer { scaleX = breathe; scaleY = breathe; shadowElevation = 20.dp.toPx(); shape = CircleShape; clip = true },
-                CircleShape,
+                px = PLAYER_ART_PX,
+                shape = CircleShape,
             )
         }
     }
@@ -295,7 +296,7 @@ fun PolaroidPane(
                         .aspectRatio(16f / 9f)
                         .clip(RoundedCornerShape(2.dp))
                 ) { videoSurface() }
-            } else Artwork(song.thumbnailUrl.artworkAt(PLAYER_ART_PX), Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(2.dp))
+            } else com.opentune.ui.components.SongArtwork(song, Modifier.fillMaxWidth().aspectRatio(1f), px = PLAYER_ART_PX, shape = RoundedCornerShape(2.dp))
             Column(Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
                 Text(song.title, color = INK, fontSize = 22.sp, fontStyle = FontStyle.Italic, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(song.artist, color = INK.copy(alpha = 0.55f), fontSize = 15.sp, fontStyle = FontStyle.Italic, maxLines = 1, overflow = TextOverflow.Ellipsis)

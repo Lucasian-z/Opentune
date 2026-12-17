@@ -127,6 +127,34 @@ fun rememberSongCovers(song: Song, px: Int = ROW_ART_PX): List<String> {
 fun rememberSongCover(song: Song, px: Int = ROW_ART_PX): String? = rememberSongCovers(song, px).firstOrNull()
 
 /**
+ * [song]'s cover drawn through [rememberSongCovers], so every surface that shows a song — a row,
+ * the player's square cover, its edge-to-edge one, the blur behind it, a sheet — walks the same
+ * addresses and hands over to the next when one won't draw.
+ */
+@Composable
+fun SongArtwork(
+    song: Song,
+    modifier: Modifier = Modifier,
+    px: Int = ROW_ART_PX,
+    shape: androidx.compose.ui.graphics.Shape = androidx.compose.ui.graphics.RectangleShape,
+    placeholder: androidx.compose.ui.graphics.vector.ImageVector =
+        androidx.compose.ui.graphics.vector.ImageVector.vectorResource(AppIcons.MusicNote),
+    imageModifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
+    val covers = rememberSongCovers(song, px)
+    Artwork(
+        covers.firstOrNull(),
+        modifier,
+        shape = shape,
+        placeholder = placeholder,
+        imageModifier = imageModifier,
+        contentScale = contentScale,
+        fallbacks = covers.drop(1),
+    )
+}
+
+/**
  * Artwork with a tinted placeholder icon while it loads or when there is none.
  *
  * The placeholder sits under a plain [AsyncImage] rather than in a

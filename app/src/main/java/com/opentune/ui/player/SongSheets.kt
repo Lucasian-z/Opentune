@@ -481,7 +481,7 @@ private fun SongSheetContent(
                 actions.openAlbum?.let { open ->
                     val album = song.albumName?.takeIf { it.isNotBlank() } ?: info.album
                     SheetRow(if (album != null) Tr.f("View {0}", album) else Tr.t("View album"), onClick = { onLeave(open) }) {
-                        Artwork(song.thumbnailUrl.artworkAt(ROW_ART_PX), Modifier.size(40.dp), AppShapes.small, placeholder = ImageVector.vectorResource(AppIcons.Album))
+                        com.opentune.ui.components.SongArtwork(song, Modifier.size(40.dp), px = ROW_ART_PX, shape = AppShapes.small, placeholder = ImageVector.vectorResource(AppIcons.Album))
                     }
                 }
                 SheetRow("About song", onClick = onAbout) { IconTile(ImageVector.vectorResource(AppIcons.Info)) }
@@ -541,7 +541,7 @@ private fun SongHeader(song: Song, poster: Boolean, large: Boolean) {
     val colors = MaterialTheme.colorScheme
     if (large) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Artwork(song.thumbnailUrl.artworkAt(ROW_ART_PX * 3), Modifier.size(120.dp), AppShapes.medium)
+            com.opentune.ui.components.SongArtwork(song, Modifier.size(120.dp), px = ROW_ART_PX * 3, shape = AppShapes.medium)
             Text(
                 song.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp),
@@ -554,7 +554,7 @@ private fun SongHeader(song: Song, poster: Boolean, large: Boolean) {
         return
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(song.thumbnailUrl.artworkAt(ROW_ART_PX), Modifier.size(60.dp), AppShapes.small)
+        com.opentune.ui.components.SongArtwork(song, Modifier.size(60.dp), px = ROW_ART_PX, shape = AppShapes.small)
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
             Text(song.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(

@@ -655,6 +655,11 @@ fun PlayerLayout(
         if (docked || minOf(config.screenWidthDp, config.screenHeightDp) < com.opentune.ui.LARGE_SCREEN_MIN_DP) 24.dp
         else maxOf(24.dp, (config.screenWidthDp.dp - UPRIGHT_MAX_WIDTH) / 2)
     }
+    // The playing song's cover, read once for the whole player: the square cover, the edge-to-edge
+    // one, its blurred backdrop and the small copies on the way in and out all walk the same
+    // addresses a list row does, so none of them can be left with a placeholder a row isn't.
+    val playerCovers = com.opentune.ui.components.rememberSongCovers(current, com.opentune.data.model.PLAYER_ART_PX)
+
     // Full-screen cover only fits the layouts built around a plain square cover.
     // The Full-screen cover art switch decides, in the Apple-inspired style too (choosing that style turns it on).
     // The Poster layout always gives the player its cover edge to edge, as its pages have.
@@ -735,10 +740,10 @@ fun PlayerLayout(
     // nothing else draws it, so the small cover in the lyrics and queue header and the cover
     // flying to it showed an empty frame until it had loaded.
     val prefetchContext = LocalContext.current
-    LaunchedEffect(current.thumbnailUrl) {
+    LaunchedEffect(playerCovers) {
         val loader = coil3.SingletonImageLoader.get(prefetchContext)
-        for (px in listOf(ROW_ART_PX, com.opentune.data.model.PLAYER_ART_PX)) {
-            val url = current.thumbnailUrl.artworkAt(px) ?: continue
+        // Every address, so a fallback is warm too — not just the one drawn first.
+        for (url in playerCovers) {
             loader.enqueue(coil3.request.ImageRequest.Builder(prefetchContext).data(url).build())
         }
     }
@@ -1251,6 +1256,7 @@ fun PlayerLayout(
                     PlayerBackdrop(
                         theme.playerBackground,
                         current.thumbnailUrl,
+                        artworkFallbacks = playerCovers.drop(1),
                         Modifier.fillMaxSize(),
                         animate = !state.ui.reduceAnimation && !state.ui.stillBackdrops,
                         // While it flies the cover is drawn by the flight, not here as well.
@@ -1532,13 +1538,14 @@ fun PlayerLayout(
                                                     .clip(AppShapes.medium)
                                                     .testTag("video-cover-box"),
                                             ) {
-                                                Artwork(current.thumbnailUrl.artworkAt(ROW_ART_PX), Modifier.matchParentSize(), androidx.compose.ui.graphics.RectangleShape)
+                                                Artwork(playerCovers.firstOrNull(), Modifier.matchParentSize(), androidx.compose.ui.graphics.RectangleShape, fallbacks = playerCovers.drop(1))
                                                 inlineVideo()
                                             }
                                         } else Artwork(
-                                            current.thumbnailUrl.artworkAt(ROW_ART_PX),
+                                            playerCovers.firstOrNull(),
                                             Modifier.size(84.dp),
-                                            AppShapes.medium
+                                            AppShapes.medium,
+                                            fallbacks = playerCovers.drop(1),
                                         )
                                         Spacer(Modifier.width(16.dp))
                                         TitleRow(
@@ -1840,7 +1847,7 @@ fun PlayerLayout(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Artwork(
-                                            current.thumbnailUrl.artworkAt(ROW_ART_PX),
+                                            playerCovers.firstOrNull(),
                                             Modifier.size(64.dp)
                                                 // Not while parked out of sight: that place isn't where it shows.
                                                 .onGloballyPositioned {
@@ -1854,6 +1861,7 @@ fun PlayerLayout(
                                                 .clip(AppShapes.small)
                                                 .clickable(onClickLabel = "Show the cover") { expandCover() },
                                             AppShapes.small,
+                                            fallbacks = playerCovers.drop(1),
                                         )
                                         Spacer(Modifier.width(14.dp))
                                         Row(
@@ -2504,8 +2512,8 @@ fun PlayerLayout(
                         ) {
                             // Progress is read in the layer only: the finger or the runner, frame by frame.
                             com.opentune.ui.components.MorphBox(
-                                current.thumbnailUrl.artworkAt(com.opentune.data.model.PLAYER_ART_PX),
-                                current.thumbnailUrl.artworkAt(ROW_ART_PX),
+                                playerCovers.firstOrNull(),
+                                playerCovers.firstOrNull(),
                                 artFrom, artTo,
                                 p = { flight.progress },
                                 startCornerDp = if (flight.toSmall) bigCorner else 10f,

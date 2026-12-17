@@ -162,10 +162,11 @@ internal fun LandscapePlayer(
                 onSwipePrevious = actions.previous,
                 modifier = Modifier.fillMaxHeight(groupHeight).aspectRatio(1f, matchHeightConstraintsFirst = true),
             ) {
-                Artwork(
-                    song.thumbnailUrl.artworkAt(1080),
+                com.opentune.ui.components.SongArtwork(
+                    song,
                     Modifier.fillMaxSize().shadow(18.dp, AppShapes.medium),
-                    AppShapes.medium,
+                    px = 1080,
+                    shape = AppShapes.medium,
                 )
             }
         }
@@ -180,10 +181,11 @@ internal fun LandscapePlayer(
                 Row(verticalAlignment = Alignment.Top) {
                     // Lyrics or the queue in the cover's place: the cover stays in sight, small, before the title.
                     if (side != null) {
-                        Artwork(
-                            song.thumbnailUrl.artworkAt(com.opentune.data.model.ROW_ART_PX),
+                        com.opentune.ui.components.SongArtwork(
+                            song,
                             Modifier.padding(top = 4.dp, end = 14.dp).size(64.dp),
-                            AppShapes.small,
+                            px = com.opentune.data.model.ROW_ART_PX,
+                            shape = AppShapes.small,
                         )
                     }
                     Column(Modifier.weight(1f)) {

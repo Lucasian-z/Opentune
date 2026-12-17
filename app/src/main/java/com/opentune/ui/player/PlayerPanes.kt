@@ -434,7 +434,7 @@ private fun QueueRow(song: Song, isCurrent: Boolean, isPlaying: Boolean, handle:
     ) {
         if (handle) Icon(ImageVector.vectorResource(AppIcons.DragHandle), "Drag to reorder", Modifier.padding(end = 10.dp).size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Box(Modifier.size(50.dp)) {
-            Artwork(song.thumbnailUrl.artworkAt(ROW_ART_PX), Modifier.fillMaxHeight().width(50.dp), AppShapes.extraSmall)
+            com.opentune.ui.components.SongArtwork(song, Modifier.fillMaxHeight().width(50.dp), px = ROW_ART_PX, shape = AppShapes.extraSmall)
         }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

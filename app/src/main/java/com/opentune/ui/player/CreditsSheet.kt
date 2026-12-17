@@ -78,7 +78,7 @@ internal fun CreditsSheet(song: Song, onDismiss: () -> Unit) {
             openFraction = 0.75f,
             header = {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Artwork(song.thumbnailUrl.artworkAt(ROW_ART_PX), Modifier.size(56.dp), shape = AppShapes.small)
+                    com.opentune.ui.components.SongArtwork(song, Modifier.size(56.dp), px = ROW_ART_PX, shape = AppShapes.small)
                     Column(Modifier.weight(1f).padding(start = 14.dp)) {
                         Text(song.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

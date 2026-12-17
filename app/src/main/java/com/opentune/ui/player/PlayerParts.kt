@@ -167,6 +167,8 @@ import com.opentune.ui.theme.AppIcons
 fun PlayerBackdrop(
     style: PlayerBackground,
     artworkUrl: String?,
+    /** The same cover's other addresses, tried when [artworkUrl] can't be drawn. */
+    artworkFallbacks: List<String> = emptyList(),
     modifier: Modifier = Modifier,
     animate: Boolean = true,
     fullCover: Boolean = false,
@@ -226,7 +228,7 @@ fun PlayerBackdrop(
             when (style) {
                 PlayerBackground.AMOLED -> Unit
                 PlayerBackground.ECHO_GLOW -> EchoGlowBackground(animate && playing, Modifier.matchParentSize(), { tones.now().lights }, { tones.now().base })
-                PlayerBackground.BLUR -> CoverBlur(artworkUrl, animate && playing, Modifier.matchParentSize(), tones::now)
+                PlayerBackground.BLUR -> CoverBlur(artworkUrl, artworkFallbacks, animate && playing, Modifier.matchParentSize(), tones::now)
                 PlayerBackground.MESH -> MeshGradient(artworkUrl, animate, Modifier.matchParentSize())
                 PlayerBackground.GRADIENT -> {
                     // The cover's main colour at the top, its second colour coming in from a corner,
@@ -296,10 +298,14 @@ fun PlayerBackdrop(
                             },
                     ) {
                         UpgradingArtwork(
-                            url.artworkAt(com.opentune.data.model.PLAYER_ART_PX),
+                            url,
                             Modifier.matchParentSize(),
                             shape = RectangleShape,
                             imageModifier = Modifier.livingArt(playing, movingCover, artworkMotion),
+                            fallbacks = (listOfNotNull(artworkUrl) + artworkFallbacks).distinct().let { all ->
+                                // The swap may already be on a newer address; keep the chain's order.
+                                all.filter { it != url }
+                            },
                         ) {
                             // The animated cover loops over the still one, as on the plain cover;
                             // a Canvas takes the backdrop over instead, so not under one.
@@ -567,11 +573,13 @@ private fun UpgradingArtwork(
     modifier: Modifier,
     shape: androidx.compose.ui.graphics.Shape,
     imageModifier: Modifier = Modifier,
+    /** The same cover's other addresses, tried when [url] can't be drawn. */
+    fallbacks: List<String> = emptyList(),
     overlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
 ) {
     val first = remember { url }
     Box(modifier) {
-        Artwork(first, Modifier.matchParentSize(), shape = shape, imageModifier = imageModifier)
+        Artwork(first, Modifier.matchParentSize(), shape = shape, imageModifier = imageModifier, fallbacks = fallbacks)
         if (url != null && url != first) {
             coil3.compose.AsyncImage(
                 model = url,
@@ -693,7 +701,7 @@ internal fun smoothBackdrop(): Boolean {
  * own, then blurred; before Android 12, which has no blur, the stretch alone does it.
  */
 @Composable
-private fun CoverBlur(artworkUrl: String?, moving: Boolean, modifier: Modifier = Modifier, tones: (() -> CoverTones)? = null) {
+private fun CoverBlur(artworkUrl: String?, fallbacks: List<String> = emptyList(), moving: Boolean, modifier: Modifier = Modifier, tones: (() -> CoverTones)? = null) {
     val scheme = MaterialTheme.colorScheme
     // Every frame where the phone keeps up, stepped like the mesh where it doesn't.
     val smooth = smoothBackdrop()
@@ -709,12 +717,21 @@ private fun CoverBlur(artworkUrl: String?, moving: Boolean, modifier: Modifier =
     val plain = lerp(scheme.surface, scheme.primaryContainer, 0.7f)
     Box(modifier.drawBehind { drawRect(tones?.invoke()?.deep ?: plain) }.clipToBounds()) {
         androidx.compose.animation.Crossfade(artworkUrl, animationSpec = tween(900), label = "coverBlur") { url ->
+            val sources = remember(url, fallbacks) { (listOfNotNull(url) + fallbacks).distinct() }
+            var pick by remember(sources) { androidx.compose.runtime.mutableIntStateOf(0) }
             val context = androidx.compose.ui.platform.LocalContext.current
             // Drawn below into a small bitmap through a software canvas, which can't read a
             // hardware bitmap (Coil's default), so this one is decoded as an ordinary one.
             val painter = coil3.compose.rememberAsyncImagePainter(
-                remember(url) { coil3.request.ImageRequest.Builder(context).data(url.artworkAt(120)).size(96).allowHardware(false).build() },
+                remember(sources, pick) {
+                    coil3.request.ImageRequest.Builder(context).data(sources.getOrNull(pick)?.artworkAt(120)).size(96).allowHardware(false).build()
+                },
             )
+            // A copy that won't decode hands over to the next address, as every other cover does.
+            val painterState = painter.state.value
+            LaunchedEffect(painterState, pick) {
+                if (painterState is coil3.compose.AsyncImagePainter.State.Error && pick < sources.lastIndex) pick++
+            }
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer {
@@ -887,9 +904,12 @@ fun ArtworkPane(
     ) {
         if (glow && !canvasShowing) CoverGlow(isPlaying, scale, Modifier.matchParentSize(), position)
         Box(Modifier.graphicsLayer { alpha = coverShown }, contentAlignment = Alignment.Center) {
-            CoverSwap(CoverShown(song.thumbnailUrl, index, song.videoId), change) { url, motion ->
+            // Read once here: the square cover, like a row, walks the song's cover addresses, so
+            // a copy that won't draw hands over to the next instead of leaving a placeholder.
+            val covers = com.opentune.ui.components.rememberSongCovers(song, com.opentune.data.model.PLAYER_ART_PX)
+            CoverSwap(CoverShown(covers.firstOrNull(), index, song.videoId), change) { url, motion ->
                 UpgradingArtwork(
-                    url.artworkAt(com.opentune.data.model.PLAYER_ART_PX),
+                    url,
                     // As wide as the pane, unless that's taller than the room it has: then as
                     // tall as the room. Forcing the full width made a square that spilled over
                     // "Playing from" and the title on screens where the controls take more height.
@@ -916,13 +936,14 @@ fun ArtworkPane(
                         },
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(corner),
                     imageModifier = Modifier.livingArt(isPlaying, moving, artworkMotion),
+                    fallbacks = covers.drop(1),
                 ) {
                     // The music video takes the cover's place while video mode is on.
-                    if (musicVideo && url == song.thumbnailUrl) {
+                    if (musicVideo && url == covers.firstOrNull()) {
                         videoSurface()
                     }
                     // Only on the playing song's cover, not on one leaving as the song changes.
-                    else if (video != null && !canvasShowing && url == song.thumbnailUrl) {
+                    else if (video != null && !canvasShowing && url == covers.firstOrNull()) {
                         val quality = com.opentune.data.settings.AppSettings.ui.collectAsState().value.motionQuality
                         // Keyed on the quality, so a new choice in Settings takes effect at once.
                         androidx.compose.runtime.key(quality) {
@@ -1713,7 +1734,7 @@ fun MiniPlayer(
             contentAlignment = Alignment.Center,
         ) {
             ProgressRing(progress, accent, track, stroke = 3.dp, modifier = Modifier.matchParentSize())
-            Artwork(song.thumbnailUrl.artworkAt(ROW_ART_PX), Modifier.padding(4.dp).fillMaxSize().then(landing), CircleShape)
+            com.opentune.ui.components.SongArtwork(song, Modifier.padding(4.dp).fillMaxSize().then(landing), px = ROW_ART_PX, shape = CircleShape)
             if (isBuffering) CircularProgressIndicator(Modifier.matchParentSize(), strokeWidth = 3.dp, color = accent)
         }
         return
@@ -1837,7 +1858,7 @@ private fun MiniRow(
     Row(Modifier.fillMaxSize().padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         AnimatedContent(song, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) }, label = "mini", modifier = Modifier.weight(1f)) { s ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Artwork(s.thumbnailUrl.artworkAt(ROW_ART_PX), Modifier.size(44.dp).then(landing), AppShapes.small)
+                com.opentune.ui.components.SongArtwork(s, Modifier.size(44.dp).then(landing), px = ROW_ART_PX, shape = AppShapes.small)
                 Column(Modifier.padding(start = 12.dp)) {
                     Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     com.opentune.ui.components.SubtitleLine(s.artist, explicit = s.isExplicit == true, style = MaterialTheme.typography.bodySmall)
@@ -2256,10 +2277,11 @@ fun VinylPane(
                 .background(Color(0xFF111111)),
             contentAlignment = Alignment.Center,
         ) {
-            Artwork(
-                song.thumbnailUrl.artworkAt(com.opentune.data.model.PLAYER_ART_PX),
+            com.opentune.ui.components.SongArtwork(
+                song,
                 Modifier.fillMaxSize(0.62f).clip(CircleShape),
-                CircleShape,
+                px = com.opentune.data.model.PLAYER_ART_PX,
+                shape = CircleShape,
             )
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                 val r = size.minDimension / 2
