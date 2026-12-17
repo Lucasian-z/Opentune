@@ -159,6 +159,10 @@ fun SongMenuSheet(
     // circles from the cover's colour, its clearest colour for what's on.
     val tint = com.opentune.ui.player.rememberSheetTint(song.thumbnailUrl)
 
+    // The sheet's cover, read the same way the song's row reads it, at row and page sizes.
+    val covers = rememberSongCovers(song)
+    val largeCovers = rememberSongCovers(song, ROW_ART_PX * 3)
+
     // The song and its four quick actions stay put; the rest of the menu scrolls under them.
     val header: @Composable ColumnScope.() -> Unit = {
         val card = LocalFloatingCard.current
@@ -167,15 +171,16 @@ fun SongMenuSheet(
         // the title under it, who it's by in spaced capitals.
         if (!menuAsPage && posterLayout()) Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val frame = AppShapes.medium
-            Artwork(rememberSongCover(song, ROW_ART_PX * 3), Modifier.size(132.dp)
-                .shadow(18.dp, frame, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f)), shape = frame)
+            Artwork(largeCovers.firstOrNull(), Modifier.size(132.dp)
+                .shadow(18.dp, frame, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f)), shape = frame,
+                fallbacks = largeCovers.drop(1))
             Text(song.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 16.dp))
             Text(song.artist, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
         }
         else if (!menuAsPage) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(rememberSongCover(song), Modifier.size(56.dp))
+            Artwork(covers.firstOrNull(), Modifier.size(56.dp), fallbacks = covers.drop(1))
             Spacer(Modifier.size(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(song.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

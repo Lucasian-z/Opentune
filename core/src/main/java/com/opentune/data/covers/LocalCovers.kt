@@ -104,12 +104,12 @@ object LocalCovers {
     /**
      * As [current], for a song known only by its id and its stored [thumbnailUrl]: the picture
      * inside its downloaded file, then the cover its download saved, then one the server sent on
-     * an earlier visit, then a copy [LibraryArtwork] kept. Nothing is requested here.
+     * an earlier visit at [px]'s size (or the other size), then a copy [LibraryArtwork] kept.
+     * Nothing is requested here.
      */
     fun current(videoId: String, thumbnailUrl: String?, px: Int = ROW_ART_PX): String? =
         held(videoId)
             ?: saved(videoId)
-            ?: held(thumbnailUrl)
             ?: serverCover(thumbnailUrl, px)
             ?: cached(thumbnailUrl)
 
@@ -209,7 +209,9 @@ object LocalCovers {
                 if (uriOf(serverTarget(ref, wanted)) != null) return@withLock
                 val target = serverTarget(ref, wanted) ?: return@withLock
                 val picture = fetching.withPermit { runCatching { fetchCover(ref, wanted) }.getOrNull() }
-                if (picture == null || write(picture, target) == null) {
+                // An error page or a truncated answer isn't a cover: keeping it would leave the
+                // song with a broken picture for good, so it's treated as a failed fetch.
+                if (picture == null || !isPicture(picture) || write(picture, target) == null) {
                     failedAt[key] = System.currentTimeMillis()
                     return@withLock
                 }
