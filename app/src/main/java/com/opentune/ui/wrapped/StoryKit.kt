@@ -88,15 +88,15 @@ internal fun NameRow(label: String, modifier: Modifier = Modifier, size: TextUni
     val k = size.value / 14f
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = type(size, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        // The mark itself, in the mark's old slot so the label and name sit as before: the icon's
-        // artwork without the plate it sits on at launcher size, which read as a square frame
-        // around it here.
+        // The mark itself, in the mark's old slot so the label and name sit as before: the record,
+        // its grooves, the orbit and the note, cut out of the icon's plate so no square comes with
+        // it, and in its own colours.
         Box(Modifier.size(width = 20.dp * k, height = 15.dp * k), contentAlignment = Alignment.Center) {
             Icon(
-                painterResource(com.opentune.R.drawable.ic_launcher_monochrome),
+                painterResource(com.opentune.R.drawable.ic_brand_mark),
                 contentDescription = null,
                 Modifier.size(15.dp * k),
-                tint = Color.White,
+                tint = Color.Unspecified,
             )
         }
         Spacer(Modifier.width(6.dp * k))
