@@ -127,6 +127,12 @@ fun rememberSongCovers(song: Song, px: Int = ROW_ART_PX): List<String> {
 fun rememberSongCover(song: Song, px: Int = ROW_ART_PX): String? = rememberSongCovers(song, px).firstOrNull()
 
 /**
+ * The addresses after the first — the fallbacks for [Artwork]. A plain list, so reading one in
+ * composition doesn't look like starting a flow.
+ */
+fun List<String>.withoutFirst(): List<String> = if (size <= 1) emptyList() else subList(1, size).toList()
+
+/**
  * [song]'s cover drawn through [rememberSongCovers], so every surface that shows a song — a row,
  * the player's square cover, its edge-to-edge one, the blur behind it, a sheet — walks the same
  * addresses and hands over to the next when one won't draw.
@@ -150,7 +156,7 @@ fun SongArtwork(
         placeholder = placeholder,
         imageModifier = imageModifier,
         contentScale = contentScale,
-        fallbacks = covers.drop(1),
+        fallbacks = covers.withoutFirst(),
     )
 }
 
@@ -459,7 +465,7 @@ fun SongListItem(
                 if (liquid == null) leading() else Box(Modifier.liquidSource(liquid), contentAlignment = Alignment.Center) { leading() }
             } else {
                 Box(Modifier.size(52.dp).liquidSource(liquid)) {
-                    Artwork(cover, Modifier.fillMaxSize(), fallbacks = covers.drop(1))
+                    Artwork(cover, Modifier.fillMaxSize(), fallbacks = covers.withoutFirst())
                     ListenedBar(song.videoId, Modifier.align(Alignment.BottomCenter))
                     if (isCurrent) {
                         Box(
@@ -521,7 +527,7 @@ internal fun SongPreview(song: Song) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         val covers = rememberSongCovers(song)
-        Artwork(covers.firstOrNull(), Modifier.size(52.dp), fallbacks = covers.drop(1))
+        Artwork(covers.firstOrNull(), Modifier.size(52.dp), fallbacks = covers.withoutFirst())
         Column(Modifier.weight(1f)) {
             Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             SubtitleLine(listOfNotNull(song.artist.takeIf { it.isNotBlank() }, song.durationText).joinToString(" • "), explicit = song.isExplicit == true)

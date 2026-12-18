@@ -147,6 +147,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import com.opentune.ui.theme.AppIcons
 import com.opentune.ui.components.posterGlass
+import com.opentune.ui.components.withoutFirst
 
 /**
  * The playback position, refreshed every frame while playing and the caller
@@ -1256,8 +1257,8 @@ fun PlayerLayout(
                     PlayerBackdrop(
                         theme.playerBackground,
                         current.thumbnailUrl,
-                        artworkFallbacks = playerCovers.drop(1),
                         Modifier.fillMaxSize(),
+                        artworkFallbacks = playerCovers.withoutFirst(),
                         animate = !state.ui.reduceAnimation && !state.ui.stillBackdrops,
                         // While it flies the cover is drawn by the flight, not here as well.
                         // The music video sits in its own box in the cover's place, over the plain backdrop.
@@ -1538,14 +1539,14 @@ fun PlayerLayout(
                                                     .clip(AppShapes.medium)
                                                     .testTag("video-cover-box"),
                                             ) {
-                                                Artwork(playerCovers.firstOrNull(), Modifier.matchParentSize(), androidx.compose.ui.graphics.RectangleShape, fallbacks = playerCovers.drop(1))
+                                                Artwork(playerCovers.firstOrNull(), Modifier.matchParentSize(), androidx.compose.ui.graphics.RectangleShape, fallbacks = playerCovers.withoutFirst())
                                                 inlineVideo()
                                             }
                                         } else Artwork(
                                             playerCovers.firstOrNull(),
                                             Modifier.size(84.dp),
                                             AppShapes.medium,
-                                            fallbacks = playerCovers.drop(1),
+                                            fallbacks = playerCovers.withoutFirst(),
                                         )
                                         Spacer(Modifier.width(16.dp))
                                         TitleRow(
@@ -1861,7 +1862,7 @@ fun PlayerLayout(
                                                 .clip(AppShapes.small)
                                                 .clickable(onClickLabel = "Show the cover") { expandCover() },
                                             AppShapes.small,
-                                            fallbacks = playerCovers.drop(1),
+                                            fallbacks = playerCovers.withoutFirst(),
                                         )
                                         Spacer(Modifier.width(14.dp))
                                         Row(

@@ -46,7 +46,14 @@ class BackdropShotsTest {
         compose.setContent {
             MaterialTheme(darkColorScheme(surface = Color(0xFF1E1410), primary = Color(0xFFE0A070), primaryContainer = Color(0xFF6B3A12),
                 tertiary = Color(0xFFC9B26A), secondary = Color(0xFFB08A70), inversePrimary = Color(0xFF8A5030))) {
-                PlayerBackdrop(style, "https://img/cover", Modifier.fillMaxSize(), animate = false)
+                PlayerBackdrop(
+                    style,
+                    "https://img/cover",
+                    Modifier.fillMaxSize(),
+                    // The same cover at the sizes it is kept at, as the player passes them.
+                    artworkFallbacks = listOf("https://img/cover-large", "file:/covers/cover.jpg"),
+                    animate = false,
+                )
             }
         }
         compose.waitForIdle()

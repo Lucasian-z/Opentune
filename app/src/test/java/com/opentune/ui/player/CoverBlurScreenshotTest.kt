@@ -45,7 +45,14 @@ class CoverBlurScreenshotTest {
         SingletonImageLoader.setUnsafe(ImageLoader.Builder(compose.activity).components { add(engine) }.build())
         compose.setContent {
             MaterialTheme(darkColorScheme(surface = Color(0xFF1A1110), primaryContainer = Color(0xFF6B3A12))) {
-                PlayerBackdrop(PlayerBackground.BLUR, "https://img/cover", Modifier.fillMaxSize(), animate = false)
+                PlayerBackdrop(
+                    PlayerBackground.BLUR,
+                    "https://img/cover",
+                    Modifier.fillMaxSize(),
+                    // A cover the phone kept at the other size, as the player passes them.
+                    artworkFallbacks = listOf("file:/covers/cover-1000.jpg", "https://img/cover-large"),
+                    animate = false,
+                )
             }
         }
         compose.waitForIdle()

@@ -144,6 +144,7 @@ import com.opentune.data.model.Song
 import com.opentune.data.model.artworkAt
 import com.opentune.data.settings.PlayerBackground
 import com.opentune.ui.components.Artwork
+import com.opentune.ui.components.withoutFirst
 import com.opentune.ui.formatTime
 import kotlin.math.PI
 import kotlin.math.abs
@@ -167,9 +168,9 @@ import com.opentune.ui.theme.AppIcons
 fun PlayerBackdrop(
     style: PlayerBackground,
     artworkUrl: String?,
+    modifier: Modifier = Modifier,
     /** The same cover's other addresses, tried when [artworkUrl] can't be drawn. */
     artworkFallbacks: List<String> = emptyList(),
-    modifier: Modifier = Modifier,
     animate: Boolean = true,
     fullCover: Boolean = false,
     /** Where the player's cover area ends, from the top; the full cover runs a little past it. */
@@ -728,7 +729,7 @@ private fun CoverBlur(artworkUrl: String?, fallbacks: List<String> = emptyList()
                 },
             )
             // A copy that won't decode hands over to the next address, as every other cover does.
-            val painterState = painter.state.value
+            val painterState by painter.state.collectAsState()
             LaunchedEffect(painterState, pick) {
                 if (painterState is coil3.compose.AsyncImagePainter.State.Error && pick < sources.lastIndex) pick++
             }
@@ -936,7 +937,7 @@ fun ArtworkPane(
                         },
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(corner),
                     imageModifier = Modifier.livingArt(isPlaying, moving, artworkMotion),
-                    fallbacks = covers.drop(1),
+                    fallbacks = covers.withoutFirst(),
                 ) {
                     // The music video takes the cover's place while video mode is on.
                     if (musicVideo && url == covers.firstOrNull()) {

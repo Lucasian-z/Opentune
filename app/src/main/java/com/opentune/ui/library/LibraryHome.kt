@@ -123,6 +123,7 @@ import com.opentune.ui.components.SheetButton
 import com.opentune.ui.components.SheetTone
 import com.opentune.ui.components.SongListItem
 import com.opentune.ui.components.meaning
+import com.opentune.ui.components.withoutFirst
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.vectorResource
@@ -1240,7 +1241,7 @@ private fun RecentTile(song: Song, modifier: Modifier = Modifier, current: Boole
     val covers = com.opentune.ui.components.rememberSongCovers(song, CARD_ART_PX)
     Column(modifier.clip(MaterialTheme.shapes.medium).then(Modifier.menuClickable(onClick = onPlay, onLongClick = {})).padding(6.dp)) {
         Box {
-            Artwork(covers.firstOrNull(), Modifier.fillMaxWidth().aspectRatio(1f), MaterialTheme.shapes.medium, fallbacks = covers.drop(1))
+            Artwork(covers.firstOrNull(), Modifier.fillMaxWidth().aspectRatio(1f), MaterialTheme.shapes.medium, fallbacks = covers.withoutFirst())
             if (current) {
                 Box(
                     Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp).clip(androidx.compose.foundation.shape.CircleShape)

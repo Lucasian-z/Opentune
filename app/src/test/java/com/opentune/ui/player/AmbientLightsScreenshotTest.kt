@@ -38,7 +38,16 @@ class AmbientLightsScreenshotTest {
                     surface = Color(0xFF060B18),
                 ),
             ) {
-                PlayerBackdrop(PlayerBackground.GRADIENT, null, Modifier.fillMaxSize(), animate = true, playing = true)
+                PlayerBackdrop(
+                    PlayerBackground.GRADIENT,
+                    null,
+                    Modifier.fillMaxSize(),
+                    // The covers the player would hand it: the server's own address and the
+                    // copy the phone kept, though a gradient reads only their colours.
+                    artworkFallbacks = listOf("https://img/cover", "file:/covers/cover.jpg"),
+                    animate = true,
+                    playing = true,
+                )
             }
         }
         var at = 0L

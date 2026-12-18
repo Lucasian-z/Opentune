@@ -66,6 +66,7 @@ import com.opentune.ui.components.SheetButton
 import com.opentune.data.download.downloadSelection
 import com.opentune.ui.components.Haptics
 import com.opentune.ui.components.rememberHaptics
+import com.opentune.ui.components.withoutFirst
 import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
@@ -298,7 +299,7 @@ internal fun AddRow(song: Song, added: Boolean, progress: com.opentune.data.spot
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val covers = com.opentune.ui.components.rememberSongCovers(song)
-        Artwork(covers.firstOrNull(), Modifier.size(48.dp), AppShapes.small, fallbacks = covers.drop(1))
+        Artwork(covers.firstOrNull(), Modifier.size(48.dp), AppShapes.small, fallbacks = covers.withoutFirst())
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(song.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

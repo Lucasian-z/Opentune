@@ -173,14 +173,14 @@ fun SongMenuSheet(
             val frame = AppShapes.medium
             Artwork(largeCovers.firstOrNull(), Modifier.size(132.dp)
                 .shadow(18.dp, frame, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f)), shape = frame,
-                fallbacks = largeCovers.drop(1))
+                fallbacks = largeCovers.withoutFirst())
             Text(song.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 16.dp))
             Text(song.artist, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
         }
         else if (!menuAsPage) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(covers.firstOrNull(), Modifier.size(56.dp), fallbacks = covers.drop(1))
+            Artwork(covers.firstOrNull(), Modifier.size(56.dp), fallbacks = covers.withoutFirst())
             Spacer(Modifier.size(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(song.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
